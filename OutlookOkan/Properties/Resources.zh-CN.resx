@@ -533,7 +533,7 @@
 
 注册一个域名，作为内部（公司）域名来处理。
 
-发件人的电子邮件地址的域总是被当作内部域。</value>
+发送邮件时，发件人的电子邮件地址的域总是被当作内部域。</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>排除设置</value>
@@ -872,14 +872,20 @@
   <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
     <value>已判定为内部邮件，因此不发出警告。</value>
   </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>由于没有接收服务器的认证结果，无法判断欺骗的风险。</value>
+  </data>
   <data name="MailHeaderNoWarning" xml:space="preserve">
     <value>未发现需要警告的问题。</value>
   </data>
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>验证邮件头时发生错误。</value>
   </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>邮件头中没有任何认证结果字段时也显示警告。（推荐：启用。如果接收服务器不添加认证结果，导致所有邮件都显示警告，请禁用此项。）</value>
+  </data>
   <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
-    <value>对来自已在"内部领域"中注册的领域、且没有接收服务器认证结果（Authentication-Results 等）的邮件不显示警告。（仅在接收服务器总是为来自外部的邮件添加认证结果时使用。不适用于 Exchange 邮箱。）</value>
+    <value>对来自已在"内部领域"中注册的领域、且没有接收服务器认证结果（Authentication-Results 等）的邮件不显示警告。（仅在接收服务器总是为来自外部的邮件添加认证结果时启用。本公司的领域也需要注册。不适用于 Exchange 邮箱。）</value>
   </data>
   <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
     <value>邮件头分析信任服务器</value>
@@ -891,11 +897,13 @@
     <value>按邮件头中的原样（区分大小写）注册接收服务器添加的 Authentication-Results 的 authserv-id（开头的主机名等）。
 注册后，邮件头分析仅使用该 authserv-id 的 Authentication-Results。
 未注册时，根据邮件头字段的顺序判断接收服务器的认证结果。
+每个帐户仅注册最后接收邮件的服务器的 authserv-id。
 仅当接收服务器会删除邮件中原有的、相同 authserv-id 的 Authentication-Results 时才注册。
+适用于除 Exchange 邮箱以外的所有帐户。
 例) mx.example.jp</value>
   </data>
   <data name="InputAuthservId" xml:space="preserve">
-    <value>输入不含空格或分号的 authserv-id。</value>
+    <value>输入不含空格和 ; ( ) " \ 的 authserv-id。</value>
   </data>
   <data name="MailAddress" xml:space="preserve">
     <value>电子邮件地址</value>
@@ -1022,10 +1030,10 @@ zip 文件包含一个包含宏和
     <value>此电子邮件存在被欺骗（发件人伪造）的风险。</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>如果发件人没有实施 DMARC，则显示警告。</value>
+    <value>如果发件人没有实施 DMARC，则显示警告。（推荐：禁用）</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>如果收到的电子邮件存在欺骗（发件人伪造）的风险，则发出警告。</value>
+    <value>如果收到的电子邮件存在欺骗（发件人伪造）的风险，则发出警告。（推荐：启用）</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>验证标头</value>

@@ -1596,6 +1596,7 @@ namespace OutlookOkan.ViewModels
             IsShowWarningWhenSpoofingRisk = _securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             IsShowWarningWhenDmarcNotImplemented = _securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
             IsExcludeInternalDomainWithoutAuthenticationResults = _securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
+            IsShowWarningWhenNoAuthenticationResults = _securityForReceivedMail[0].IsShowWarningWhenNoAuthenticationResults;
         }
 
         private async Task SecurityForReceivedMailToCsv()
@@ -1618,7 +1619,8 @@ namespace OutlookOkan.ViewModels
                     IsWarnBeforeOpeningAttachmentsThatContainMacros = IsWarnBeforeOpeningAttachmentsThatContainMacros,
                     IsShowWarningWhenSpoofingRisk = IsShowWarningWhenSpoofingRisk,
                     IsShowWarningWhenDmarcNotImplemented = IsShowWarningWhenDmarcNotImplemented,
-                    IsExcludeInternalDomainWithoutAuthenticationResults = IsExcludeInternalDomainWithoutAuthenticationResults
+                    IsExcludeInternalDomainWithoutAuthenticationResults = IsExcludeInternalDomainWithoutAuthenticationResults,
+                    IsShowWarningWhenNoAuthenticationResults = IsShowWarningWhenNoAuthenticationResults
                 }
             };
 
@@ -1638,6 +1640,7 @@ namespace OutlookOkan.ViewModels
                 OnPropertyChanged(nameof(IsEnableSecurityForReceivedMail));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpoofingRiskSettings));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpfAndDkimFailsSettings));
             }
         }
@@ -1664,6 +1667,7 @@ namespace OutlookOkan.ViewModels
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpoofingRiskSettings));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpfAndDkimFailsSettings));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
             }
         }
 
@@ -1781,6 +1785,7 @@ namespace OutlookOkan.ViewModels
 
                 OnPropertyChanged(nameof(IsShowWarningWhenSpoofingRisk));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
 
                 OnPropertyChanged(nameof(IsShowWarningWhenSpfFails));
                 OnPropertyChanged(nameof(IsShowWarningWhenDkimFails));
@@ -1810,8 +1815,21 @@ namespace OutlookOkan.ViewModels
             }
         }
 
+        private bool _isShowWarningWhenNoAuthenticationResults = true;
+        public bool IsShowWarningWhenNoAuthenticationResults
+        {
+            get => _isShowWarningWhenNoAuthenticationResults;
+            set
+            {
+                _isShowWarningWhenNoAuthenticationResults = value;
+                OnPropertyChanged(nameof(IsShowWarningWhenNoAuthenticationResults));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
+            }
+        }
+
         public bool IsEnableIsShowWarningWhenSpoofingRiskSettings => IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
         public bool IsEnablesShowWarningWhenDmarcNotImplementedSettings => IsShowWarningWhenSpoofingRisk && IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
+        public bool IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings => IsShowWarningWhenNoAuthenticationResults && IsEnablesShowWarningWhenDmarcNotImplementedSettings;
         public bool IsEnableIsShowWarningWhenSpfAndDkimFailsSettings => !IsShowWarningWhenSpoofingRisk && IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
 
         #endregion

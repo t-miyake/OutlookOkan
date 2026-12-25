@@ -190,14 +190,17 @@ namespace OutlookOkan
 
         /// <summary>
         /// 受信メールのヘッダを解析し、なりすまし等の危険がある場合に警告する。自動の警告とリボンのヘッダ検証で同じ判定を使う。
-        /// ヘッダ・送信者アドレスの取得は OutlookItemHelper を用い、Exchange以外やヘッダを持たないメールでも例外で落ちないようにする。
+        /// ヘッダ・送信者アドレスの取得はOutlookItemHelperを用い、Exchange以外やヘッダを持たないメールでも例外で落ちないようにする。
         /// </summary>
         /// <param name="mail">対象のメールアイテム</param>
-        /// <param name="isManualVerification">リボンのヘッダ検証から呼ぶ場合は true。警告の有無にかかわらず判定の結果を表示する。</param>
+        /// <param name="isManualVerification">リボンのヘッダ検証から呼ぶ場合はtrue。警告の有無にかかわらず判定の結果を表示する。</param>
         internal void AnalyzeMailHeader(Outlook.MailItem mail, bool isManualVerification)
         {
+            //Exchangeが付ける認証結果にはauthserv-idが無いことがあるため、Exchangeのメールボックスでは信頼するauthserv-idを使わない。
+            var isExchangeStore = OutlookItemHelper.IsInExchangeStore(mail);
+
             //Exchange以外やヘッダを持たないメールでは取得できないため、解析をスキップする。
-            var analysisResults = MailHeaderHandler.ValidateEmailHeader(OutlookItemHelper.TryGetTransportHeaders(mail), _trustedAuthservIds);
+            var analysisResults = MailHeaderHandler.ValidateEmailHeader(OutlookItemHelper.TryGetTransportHeaders(mail), isExchangeStore == true ? null : _trustedAuthservIds);
             if (analysisResults is null)
             {
                 if (isManualVerification)
@@ -207,15 +210,13 @@ namespace OutlookOkan
                 return;
             }
 
-            //手動のヘッダ検証で警告の種類がいずれも有効でない場合は、なりすましの危険性で判定する。
-            var setting = _securityForReceivedMail;
-            if (isManualVerification && !setting.IsShowWarningWhenSpoofingRisk && !setting.IsShowWarningWhenSpfFails && !setting.IsShowWarningWhenDkimFails)
+            var exclusion = MailHeaderHandler.DetermineExclusion(analysisResults, OutlookItemHelper.TryGetSenderSmtpAddress(mail), _mailHeaderAnalysisExceptionAddresses, isExchangeStore, _internalDomains, _securityForReceivedMail);
+            var warnings = new List<MailHeaderHandler.Warning>();
+            if (exclusion == MailHeaderHandler.Exclusion.None)
             {
-                setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true };
+                warnings = isManualVerification ? MailHeaderHandler.DetermineManualWarnings(analysisResults, _securityForReceivedMail) : MailHeaderHandler.DetermineWarnings(analysisResults, _securityForReceivedMail);
             }
 
-            var exclusion = MailHeaderHandler.DetermineExclusion(analysisResults, OutlookItemHelper.TryGetSenderSmtpAddress(mail), _mailHeaderAnalysisExceptionAddresses, OutlookItemHelper.IsInExchangeStore(mail), _internalDomains, _securityForReceivedMail);
-            var warnings = exclusion == MailHeaderHandler.Exclusion.None ? MailHeaderHandler.DetermineWarnings(analysisResults, setting) : new List<MailHeaderHandler.Warning>();
             if (!isManualVerification && warnings.Count == 0) return;
 
             var message = "";
@@ -256,6 +257,8 @@ namespace OutlookOkan
             {
                 case MailHeaderHandler.Warning.SpoofingRisk:
                     return Properties.Resources.SpoofingRiskWaring;
+                case MailHeaderHandler.Warning.NoAuthenticationResults:
+                    return Properties.Resources.MailHeaderNoAuthenticationResults;
                 case MailHeaderHandler.Warning.SpfFail:
                     return Properties.Resources.SpfWarning1;
                 case MailHeaderHandler.Warning.DkimFail:
@@ -711,6 +714,7 @@ namespace OutlookOkan
             _securityForReceivedMail.IsShowWarningWhenSpoofingRisk = securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             _securityForReceivedMail.IsShowWarningWhenDmarcNotImplemented = securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
             _securityForReceivedMail.IsExcludeInternalDomainWithoutAuthenticationResults = securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
+            _securityForReceivedMail.IsShowWarningWhenNoAuthenticationResults = securityForReceivedMail[0].IsShowWarningWhenNoAuthenticationResults;
         }
 
         /// <summary>

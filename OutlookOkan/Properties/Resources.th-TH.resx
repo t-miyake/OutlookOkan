@@ -533,7 +533,7 @@
 
 ลงทะเบียนโดเมนที่จะจัดการเป็นโดเมนภายใน (บริษัท)
 
-โดเมนของที่อยู่อีเมลของผู้ส่งจะถือเป็นโดเมนภายในเสมอ</value>
+เมื่อส่งอีเมล โดเมนของที่อยู่อีเมลของผู้ส่งจะถือเป็นโดเมนภายในเสมอ</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>การตั้งค่าการยกเว้น</value>
@@ -872,14 +872,20 @@
   <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
     <value>อีเมลนี้ถูกตัดสินว่าเป็นอีเมลภายใน จึงไม่อยู่ในเป้าหมายของการเตือน</value>
   </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>ไม่สามารถประเมินความเสี่ยงของการปลอมแปลงได้ เนื่องจากไม่มีผลการรับรองความถูกต้องจากเซิร์ฟเวอร์ที่รับอีเมล</value>
+  </data>
   <data name="MailHeaderNoWarning" xml:space="preserve">
     <value>ไม่พบปัญหาที่ต้องแจ้งเตือน</value>
   </data>
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>เกิดข้อผิดพลาดระหว่างการตรวจสอบส่วนหัว</value>
   </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>แสดงคำเตือนเมื่อไม่มีส่วนหัวของผลการรับรองความถูกต้องแม้แต่รายการเดียวด้วย (แนะนำ: เปิดใช้ ให้ปิดใช้หากเซิร์ฟเวอร์ที่รับอีเมลไม่เพิ่มผลการรับรองความถูกต้องและมีคำเตือนแสดงกับอีเมลทุกฉบับ)</value>
+  </data>
   <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
-    <value>ไม่แสดงคำเตือนสำหรับอีเมลจากโดเมนที่ลงทะเบียนไว้ใน "โดเมนภายใน" และไม่มีผลการรับรองความถูกต้องจากเซิร์ฟเวอร์ที่รับอีเมล (Authentication-Results เป็นต้น) (ใช้เฉพาะเมื่อเซิร์ฟเวอร์ที่รับอีเมลเพิ่มผลการรับรองความถูกต้องให้กับอีเมลจากภายนอกเสมอ ไม่มีผลกับกล่องจดหมาย Exchange)</value>
+    <value>ไม่แสดงคำเตือนสำหรับอีเมลจากโดเมนที่ลงทะเบียนไว้ใน "โดเมนภายใน" และไม่มีผลการรับรองความถูกต้องจากเซิร์ฟเวอร์ที่รับอีเมล (Authentication-Results เป็นต้น) (เปิดใช้เฉพาะเมื่อเซิร์ฟเวอร์ที่รับอีเมลเพิ่มผลการรับรองความถูกต้องให้กับอีเมลจากภายนอกเสมอ ต้องลงทะเบียนโดเมนของบริษัทคุณด้วย ไม่มีผลกับกล่องจดหมาย Exchange)</value>
   </data>
   <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
     <value>เซิร์ฟเวอร์ที่เชื่อถือได้ของการวิเคราะห์ส่วนหัว</value>
@@ -891,11 +897,13 @@
     <value>ลงทะเบียน authserv-id (เช่น ชื่อโฮสต์ที่อยู่ตอนต้น) ของ Authentication-Results ที่เซิร์ฟเวอร์ที่รับอีเมลเพิ่มไว้ ให้ตรงตามที่เขียนในส่วนหัว (ตัวพิมพ์ใหญ่และตัวพิมพ์เล็กถือว่าต่างกัน)
 เมื่อลงทะเบียนแล้ว การวิเคราะห์ส่วนหัวจะใช้เฉพาะ Authentication-Results ที่มี authserv-id นั้น
 หากไม่ได้ลงทะเบียน จะพิจารณาผลการรับรองความถูกต้องของเซิร์ฟเวอร์ที่รับอีเมลจากลำดับของฟิลด์ส่วนหัว
+สำหรับแต่ละบัญชี ให้ลงทะเบียนเฉพาะ authserv-id ของเซิร์ฟเวอร์ที่รับอีเมลเป็นลำดับสุดท้าย
 ลงทะเบียนเฉพาะเมื่อเซิร์ฟเวอร์ที่รับอีเมลลบ Authentication-Results ที่มี authserv-id เดียวกันซึ่งมีอยู่แล้วในอีเมล
+มีผลกับทุกบัญชี ยกเว้นกล่องจดหมาย Exchange
 เช่น) mx.example.jp</value>
   </data>
   <data name="InputAuthservId" xml:space="preserve">
-    <value>ป้อน authserv-id โดยไม่มีช่องว่างหรือเครื่องหมายอัฒภาค (;)</value>
+    <value>ป้อน authserv-id โดยไม่มีช่องว่างและอักขระ ; ( ) " \</value>
   </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ที่อยู่อีเมล</value>
@@ -1022,10 +1030,10 @@
     <value>อีเมลนี้มีความเสี่ยงที่จะถูกปลอมแปลง (การปลอมแปลงผู้ส่ง)</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>แสดงคําเตือนหากผู้ส่งไม่ได้ใช้ DMARC</value>
+    <value>แสดงคําเตือนหากผู้ส่งไม่ได้ใช้ DMARC (แนะนำ: ปิดใช้)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>เตือนหากอีเมลที่ได้รับมีความเสี่ยงที่จะปลอมแปลง (การปลอมแปลงผู้ส่ง)</value>
+    <value>เตือนหากอีเมลที่ได้รับมีความเสี่ยงที่จะปลอมแปลง (การปลอมแปลงผู้ส่ง) (แนะนำ: เปิดใช้)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>ตรวจสอบส่วนหัว</value>

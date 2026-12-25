@@ -535,7 +535,7 @@
 
 Зарегистрируйте домен, который будет рассматриваться как внутренний домен (компании).
 
-Домен адреса электронной почты отправителя всегда рассматривается как внутренний домен.</value>
+При отправке домен адреса электронной почты отправителя всегда рассматривается как внутренний домен.</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>Параметры исключения</value>
@@ -877,14 +877,20 @@
   <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
     <value>Письмо определено как внутреннее, поэтому предупреждение не показывается.</value>
   </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>Невозможно определить риск подделки, поскольку отсутствуют результаты проверки подлинности от принимающего сервера.</value>
+  </data>
   <data name="MailHeaderNoWarning" xml:space="preserve">
     <value>Проблем, требующих предупреждения, не обнаружено.</value>
   </data>
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>При проверке заголовка произошла ошибка.</value>
   </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>Показывать предупреждение и при отсутствии каких-либо заголовков с результатами проверки подлинности. (Рекомендуется: включено. Отключите, если принимающий сервер не добавляет результаты проверки подлинности и предупреждение появляется для каждого письма.)</value>
+  </data>
   <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
-    <value>Не показывать предупреждение для писем, которые отправлены из доменов, зарегистрированных в разделе "Внутренний домен", и не содержат результатов проверки подлинности от принимающего сервера (Authentication-Results и т. п.). (Используйте, только если принимающий сервер всегда добавляет результаты проверки подлинности в письма извне. Не применяется к почтовым ящикам Exchange.)</value>
+    <value>Не показывать предупреждение для писем, которые отправлены из доменов, зарегистрированных в разделе "Внутренний домен", и не содержат результатов проверки подлинности от принимающего сервера (Authentication-Results и т. п.). (Включайте, только если принимающий сервер всегда добавляет результаты проверки подлинности в письма извне. Собственный домен также необходимо зарегистрировать. Не применяется к почтовым ящикам Exchange.)</value>
   </data>
   <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
     <value>Доверенный сервер анализа заголовков</value>
@@ -893,14 +899,16 @@
     <value>authserv-id</value>
   </data>
   <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
-    <value>Зарегистрируйте authserv-id (например, имя узла в начале) заголовков Authentication-Results, которые добавляет принимающий сервер, точно так, как он записан в заголовке (с учетом регистра).
-Если authserv-id зарегистрирован, анализ заголовков использует только Authentication-Results с этим authserv-id.
-Если ничего не зарегистрировано, результаты проверки подлинности принимающего сервера определяются по порядку полей заголовка.
-Регистрируйте, только если принимающий сервер удаляет Authentication-Results с тем же authserv-id, которые уже есть в письме.
+    <value>Укажите authserv-id (например, имя узла в начале) заголовков Authentication-Results принимающего сервера точно как в заголовке (с учетом регистра).
+Тогда анализ использует только Authentication-Results с этим authserv-id.
+Если ничего не указано, результаты определяются по порядку полей заголовка.
+Для каждой учетной записи указывайте только authserv-id последнего принимающего сервера.
+Указывайте, только если этот сервер удаляет уже имеющиеся в письме Authentication-Results с тем же authserv-id.
+Применяется ко всем учетным записям, кроме почтовых ящиков Exchange.
 Напр.) mx.example.jp</value>
   </data>
   <data name="InputAuthservId" xml:space="preserve">
-    <value>Введите authserv-id без пробелов и точек с запятой.</value>
+    <value>Введите authserv-id без пробелов и символов ; ( ) " \</value>
   </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Адрес электронной почты</value>
@@ -1027,10 +1035,10 @@ ZIP-файл содержит файл Office, содержащий макрос
     <value>Это электронное письмо подвержено риску подделки (подделки отправителя).</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>Отображение предупреждения, если отправитель не реализовал DMARC.</value>
+    <value>Отображение предупреждения, если отправитель не реализовал DMARC. (Рекомендуется: отключено)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>Предупредить, если полученное письмо подвержено риску подмены (подделки отправителем).</value>
+    <value>Предупредить, если полученное письмо подвержено риску подмены (подделки отправителем). (Рекомендуется: включено)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>Проверка заголовка</value>

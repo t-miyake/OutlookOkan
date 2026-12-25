@@ -15,7 +15,7 @@ namespace OutlookOkan.Helpers
         /// メールのインターネットヘッダ(PR_TRANSPORT_MESSAGE_HEADERS)を取得する。
         /// </summary>
         /// <param name="mail">対象のメールアイテム</param>
-        /// <returns>ヘッダ文字列。取得できない場合は null</returns>
+        /// <returns>ヘッダ文字列。取得できない場合はnull</returns>
         internal static string TryGetTransportHeaders(Outlook.MailItem mail)
         {
             if (mail is null) return null;
@@ -55,12 +55,12 @@ namespace OutlookOkan.Helpers
         /// 受信メールの送信者のSMTPアドレスを取得する。
         /// </summary>
         /// <param name="mail">対象のメールアイテム</param>
-        /// <returns>送信者のSMTPアドレス。取得できない場合は null</returns>
+        /// <returns>送信者のSMTPアドレス。取得できない場合はnull</returns>
         internal static string TryGetSenderSmtpAddress(Outlook.MailItem mail)
         {
             if (mail is null) return null;
 
-            //1) SMTPアカウント由来のメールは SenderEmailAddress がそのままSMTPアドレス
+            //1) SMTPアカウント由来のメールはSenderEmailAddressがそのままSMTPアドレス
             try
             {
                 if (string.Equals(mail.SenderEmailType, "SMTP", StringComparison.OrdinalIgnoreCase) && IsLikelyEmailAddress(mail.SenderEmailAddress))
@@ -73,7 +73,7 @@ namespace OutlookOkan.Helpers
                 //次へ
             }
 
-            //2) PropertyAccessor からSMTPアドレスを取得 (Exchange環境等)
+            //2) PropertyAccessorからSMTPアドレスを取得(Exchange環境等)
             foreach (var propertyTag in new[] { PrSenderSmtpAddress, PrSentRepresentingSmtpAddress, PrSmtpAddress })
             {
                 try
@@ -89,7 +89,7 @@ namespace OutlookOkan.Helpers
                 }
             }
 
-            //3) Exchangeユーザとして解決 (Exchange環境のみ)
+            //3) Exchangeユーザとして解決(Exchange環境のみ)
             try
             {
                 var smtpAddress = mail.Sender?.GetExchangeUser()?.PrimarySmtpAddress;
@@ -100,7 +100,7 @@ namespace OutlookOkan.Helpers
                 //次へ
             }
 
-            //4) 最後のフォールバック (Exchange DN等、SMTP形式でない可能性あり)
+            //4) 最後のフォールバック(Exchange DN等、SMTP形式でない可能性あり)
             try
             {
                 if (IsLikelyEmailAddress(mail.SenderEmailAddress)) return mail.SenderEmailAddress;
@@ -114,7 +114,7 @@ namespace OutlookOkan.Helpers
         }
 
         /// <summary>
-        /// メールアドレスらしい文字列か(最低限 @ を含むか)を判定する。
+        /// メールアドレスらしい文字列か(最低限@を含むか)を判定する。
         /// </summary>
         private static bool IsLikelyEmailAddress(string value)
         {

@@ -750,7 +750,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Display a warning if the sender has not implemented DMARC..
+        ///   Looks up a localized string similar to Display a warning if the sender has not implemented DMARC. (Recommended: disabled).
         /// </summary>
         public static string DisplayWarningIfTheSenderHasNotImplementedDmarc {
             get {
@@ -1059,7 +1059,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Enter an authserv-id without spaces or semicolons..
+        ///   Looks up a localized string similar to Enter an authserv-id without spaces or any of the characters ; ( ) &quot; \.
         /// </summary>
         public static string InputAuthservId {
             get {
@@ -1349,7 +1349,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Do not warn about mail that is from a domain registered in &quot;Internal domain&quot; and has no authentication results (Authentication-Results, etc.) from the receiving server. (Use only if the receiving server always adds authentication results to mail from outside. Not applied to Exchange mailboxes.).
+        ///   Looks up a localized string similar to Do not warn about mail from a domain registered in &quot;Internal domain&quot; if it has no authentication results (Authentication-Results, etc.) from the receiving server. (Enable only if the receiving server always adds authentication results to mail from outside. Your own domain must also be registered. Not applied to Exchange mailboxes.).
         /// </summary>
         public static string IsExcludeInternalDomainWithoutAuthenticationResults {
             get {
@@ -1454,6 +1454,15 @@ namespace OutlookOkan.Properties {
         public static string IsShowWarningWhenDkimFails {
             get {
                 return ResourceManager.GetString("IsShowWarningWhenDkimFails", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Also display a warning if there are no authentication result headers at all. (Recommended: enabled. Disable it if the receiving server does not add authentication results and a warning appears for every email.).
+        /// </summary>
+        public static string IsShowWarningWhenNoAuthenticationResults {
+            get {
+                return ResourceManager.GetString("IsShowWarningWhenNoAuthenticationResults", resourceCulture);
             }
         }
         
@@ -1688,6 +1697,15 @@ namespace OutlookOkan.Properties {
         public static string MailHeaderExcludedByExceptionAddress {
             get {
                 return ResourceManager.GetString("MailHeaderExcludedByExceptionAddress", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The risk of spoofing cannot be determined because there are no authentication results from the receiving server..
+        /// </summary>
+        public static string MailHeaderNoAuthenticationResults {
+            get {
+                return ResourceManager.GetString("MailHeaderNoAuthenticationResults", resourceCulture);
             }
         }
         
@@ -2224,7 +2242,7 @@ namespace OutlookOkan.Properties {
         ///
         ///Register a domain to be handled as an internal (company) domain.
         ///
-        ///The domain of the sender&apos;s email address is always treated as an internal domain..
+        ///When sending mail, the domain of the sender&apos;s email address is always treated as an internal domain..
         /// </summary>
         public static string SettingExampleInternalDomainList {
             get {
@@ -2263,7 +2281,8 @@ namespace OutlookOkan.Properties {
         ///   Looks up a localized string similar to Register the authserv-id (such as the host name at the beginning) of the Authentication-Results added by the receiving server, exactly as written in the header (case-sensitive).
         ///When registered, header analysis uses only the Authentication-Results with that authserv-id.
         ///If none is registered, the receiving server&apos;s authentication results are determined from the order of the header fields.
-        ///Register only if the receiving server deletes any Authentication-Results with the same authserv-id that the mail alre [rest of string was truncated]&quot;;.
+        ///For each account, register only the authserv-id of the last server that receives the mail.
+        ///Register only if the rece [rest of string was truncated]&quot;;.
         /// </summary>
         public static string SettingExampleMailHeaderAnalysisTrustedAuthservId {
             get {
@@ -2550,7 +2569,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Warn if the received email is at risk of spoofing (sender forgery)..
+        ///   Looks up a localized string similar to Warn if the received email is at risk of spoofing (sender forgery). (Recommended: enabled).
         /// </summary>
         public static string WarnIfTheReceivedEmailIsAtRiskOfSpoofing {
             get {

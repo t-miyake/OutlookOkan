@@ -461,6 +461,85 @@ namespace OutlookOkanTest
             Assert.AreEqual("FAIL", result["DMARC"]);
         }
 
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Fail (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example", "pass", "FAIL", "PASS", "SpoofingRisk", "SpfFail")]
+        [DataRow("SoftFail (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example", "pass", "SOFTFAIL", "PASS", "SpoofingRisk", "SpfFail")]
+        [DataRow("Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=bounce@evil.example", "pass", "PASS", "FAIL", "SpoofingRisk", "")]
+        [DataRow("Pass (helo) identity=helo; client-ip=203.0.113.66; helo=bank.example", "pass", "NONE", "NONE", "SpoofingRisk", "")]
+        [DataRow("Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1; envelope-from=ceo@bank.example", "pass", "PASS", "PASS", "", "")]
+        [DataRow("Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example", "fail", "PASS", "PASS", "SpoofingRisk", "SpfFail")]
+        public void 判定_Received_SPFとの間にReceivedを挟んで下に認証結果がある場合はどちらかに問題があれば警告する(string receivedSpf, string authenticationResult, string expectedReceivedSpf, string expectedAlignment, string expectedSpoofingWarning, string expectedSpfWarning)
+        {
+            var header = Header(
+                "Received: from mx.example.jp by mailbox.example.jp with LMTP",
+                "Received-SPF: " + receivedSpf,
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: CEO <ceo@bank.example>",
+                $"Authentication-Results: mx.example.jp; spf={authenticationResult} smtp.mailfrom=bank.example; dkim={authenticationResult} header.d=bank.example; dmarc={authenticationResult} header.from=bank.example; compauth={authenticationResult}");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual(authenticationResult.ToUpperInvariant(), result["SPF"]);
+            Assert.AreEqual(authenticationResult.ToUpperInvariant(), result["DMARC"]);
+            Assert.AreEqual(expectedReceivedSpf, result["Received-SPF"]);
+            Assert.AreEqual(expectedAlignment, result["Received-SPF Alignment"]);
+            Assert.AreEqual(expectedSpoofingWarning, InvokeDetermineWarnings(result, new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true }));
+            Assert.AreEqual(expectedSpoofingWarning, InvokeDetermineWarnings(result, new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenDmarcNotImplemented = true }));
+            Assert.AreEqual(expectedSpfWarning, InvokeDetermineWarnings(result, new SecurityForReceivedMail { IsShowWarningWhenSpfFails = true }));
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Received", "Received-SPF", "Authentication-Results", "Received")]
+        [DataRow("Received", "Received-SPF", "Authentication-Results")]
+        [DataRow("Received", "Authentication-Results", "Received-SPF", "Received")]
+        public void 判定_Received_SPFと認証結果の間にReceivedが無い場合は認証結果だけで判定する(params string[] fieldNames)
+        {
+            var values = new Dictionary<string, string>
+            {
+                ["Received"] = "from a.example by b.example with ESMTP",
+                ["Received-SPF"] = "Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1; envelope-from=bounce@delivery.example",
+                ["Authentication-Results"] = "mx.example.jp; dkim=pass header.d=sender.example; dmarc=pass header.from=sender.example"
+            };
+            var header = Header(fieldNames.Select(x => $"{x}: {values[x]}").Concat(new[] { "From: info@sender.example" }).ToArray());
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.IsFalse(result.ContainsKey("Received-SPF"));
+            Assert.AreEqual("", InvokeDetermineWarnings(result, new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true }));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 判定_Received_SPFの結果もある場合はExchangeの内部メールとして扱わない()
+        {
+            var header = Header(
+                "Received: from mx.example.jp by mailbox.example.jp with LMTP",
+                "Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "Authentication-Results: x; none",
+                "X-MS-Exchange-Organization-AuthAs: Internal",
+                "From: CEO <ceo@bank.example>");
+
+            var result = InvokeDetermineExclusion(InvokeValidateEmailHeader(header), null, new HashSet<string>(), true);
+
+            Assert.AreEqual("None", result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_信頼するauthservIdの認証結果を使う場合は途中のReceived_SPFでは判定しない()
+        {
+            var header = Header(
+                "Received: from mx.example.jp by mailbox.example.jp with LMTP",
+                "Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=198.51.100.1; envelope-from=user@sender.example",
+                "Received: from gateway.example.jp by mx.example.jp with ESMTP id 4A1B2C3D",
+                "Authentication-Results: gateway.example.jp; spf=pass smtp.mailfrom=sender.example; dmarc=pass header.from=sender.example",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header, new HashSet<string> { "gateway.example.jp" });
+
+            Assert.IsFalse(result.ContainsKey("Received-SPF"));
+            Assert.AreEqual("", InvokeDetermineWarnings(result, new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true }));
+        }
+
         [TestMethod, TestCategory("MailHeaderHandler")]
         public void ヘッダ解析_認証結果にspfが無くても受信サーバーのReceivedより下にあるReceived_SPFは使わない()
         {
@@ -637,7 +716,7 @@ namespace OutlookOkanTest
             Assert.AreEqual("PASS", result["SPF Alignment"]);
         }
 
-        private static Dictionary<string, string> AnalysisResults(string spf, string spfAlignment, string dkim, string dkimAlignment, string dmarc, string internalMail = "FALSE", string fromAddress = "user@sender.example", string authHeaders = "TRUE")
+        private static Dictionary<string, string> AnalysisResults(string spf, string spfAlignment, string dkim, string dkimAlignment, string dmarc, string internalMail = "FALSE", string fromAddress = "user@sender.example", string authHeaders = "TRUE", string compositeAuthentication = "NONE")
         {
             return new Dictionary<string, string>
             {
@@ -648,8 +727,9 @@ namespace OutlookOkanTest
                 ["DKIM"] = dkim,
                 ["DKIM Alignment"] = dkimAlignment,
                 ["DMARC"] = dmarc,
+                ["Composite Authentication"] = compositeAuthentication,
                 ["Auth Headers"] = authHeaders,
-                ["Internal"] = internalMail
+                ["Exchange Internal"] = internalMail
             };
         }
 
@@ -663,6 +743,13 @@ namespace OutlookOkanTest
         {
             var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
             var warnings = (System.Collections.IEnumerable)privateType.InvokeStatic("DetermineWarnings", new[] { typeof(Dictionary<string, string>), typeof(SecurityForReceivedMail) }, new object[] { analysisResults, setting });
+            return string.Join(",", warnings.Cast<object>().Select(x => x.ToString()));
+        }
+
+        private static string InvokeDetermineManualWarnings(Dictionary<string, string> analysisResults, SecurityForReceivedMail setting)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
+            var warnings = (System.Collections.IEnumerable)privateType.InvokeStatic("DetermineManualWarnings", new[] { typeof(Dictionary<string, string>), typeof(SecurityForReceivedMail) }, new object[] { analysisResults, setting });
             return string.Join(",", warnings.Cast<object>().Select(x => x.ToString()));
         }
 
@@ -683,6 +770,8 @@ namespace OutlookOkanTest
         [DataRow("NONE", "NONE", "NONE", "NONE", "NONE", "SpoofingRisk")]
         [DataRow("FAIL", "FAIL", "PASS", "PASS", "TEMPERROR", "")]
         [DataRow("FAIL", "FAIL", "FAIL", "FAIL", "PERMERROR", "SpoofingRisk")]
+        [DataRow("PASS", "PASS", "NONE", "NONE", "UNKNOWN", "")]
+        [DataRow("PASS", "FAIL", "PASS", "FAIL", "UNKNOWN", "SpoofingRisk")]
         public void 判定_なりすまし警告は受信サーバーのDMARC判定を優先し判定が無い場合だけ独自判定する(string spf, string spfAlignment, string dkim, string dkimAlignment, string dmarc, string expected)
         {
             var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true };
@@ -690,6 +779,76 @@ namespace OutlookOkanTest
             var result = InvokeDetermineWarnings(AnalysisResults(spf, spfAlignment, dkim, dkimAlignment, dmarc), setting);
 
             Assert.AreEqual(expected, result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("NONE", "PASS", false, "")]
+        [DataRow("TEMPERROR", "PASS", false, "")]
+        [DataRow("PERMERROR", "PASS", false, "")]
+        [DataRow("UNKNOWN", "PASS", false, "")]
+        [DataRow("NONE", "SOFTPASS", false, "SpoofingRisk")]
+        [DataRow("NONE", "NONE", false, "SpoofingRisk")]
+        [DataRow("NONE", "FAIL", false, "SpoofingRisk")]
+        [DataRow("FAIL", "PASS", false, "SpoofingRisk")]
+        [DataRow("NONE", "PASS", true, "SpoofingRisk")]
+        public void 判定_DMARCの合否が無くcompauthがpassならなりすまし警告しない(string dmarc, string compositeAuthentication, bool isShowWarningWhenDmarcNotImplemented, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenDmarcNotImplemented = isShowWarningWhenDmarcNotImplemented };
+
+            var result = InvokeDetermineWarnings(AnalysisResults("PASS", "FAIL", "NONE", "NONE", dmarc, compositeAuthentication: compositeAuthentication), setting);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow(true, false, "user@sender.example", "NoAuthenticationResults")]
+        [DataRow(true, true, "user@sender.example", "NoAuthenticationResults")]
+        [DataRow(false, false, "user@sender.example", "")]
+        [DataRow(false, true, "user@sender.example", "")]
+        [DataRow(true, false, "NONE", "SpoofingRisk")]
+        [DataRow(false, false, "NONE", "SpoofingRisk")]
+        public void 判定_認証結果のヘッダが無いメールは設定が有効な場合だけ警告する(bool isShowWarningWhenNoAuthenticationResults, bool isShowWarningWhenDmarcNotImplemented, string fromAddress, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenDmarcNotImplemented = isShowWarningWhenDmarcNotImplemented, IsShowWarningWhenNoAuthenticationResults = isShowWarningWhenNoAuthenticationResults };
+
+            var result = InvokeDetermineWarnings(AnalysisResults("NONE", "NONE", "NONE", "NONE", "NONE", fromAddress: fromAddress, authHeaders: "FALSE"), setting);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Authentication-Results: mx.example.jp; none", true)]
+        [DataRow("Authentication-Results: mx.example.jp; none", false)]
+        [DataRow("Authentication-Results:", true)]
+        [DataRow("Authentication-Results:", false)]
+        [DataRow("ARC-Authentication-Results: i=1; mx.example.jp; dmarc=pass header.from=sender.example", true)]
+        [DataRow("ARC-Authentication-Results: i=1; mx.example.jp; dmarc=pass header.from=sender.example", false)]
+        public void 判定_認証結果のヘッダに使える結果が無い場合は設定にかかわらずなりすましの警告をする(string line, bool isShowWarningWhenNoAuthenticationResults)
+        {
+            var header = Header("Received: from mail.sender.example by mx.example.jp with ESMTP id 4A1B2C3D", line, "From: user@sender.example");
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenNoAuthenticationResults = isShowWarningWhenNoAuthenticationResults };
+
+            Assert.AreEqual("SpoofingRisk", InvokeDetermineWarnings(InvokeValidateEmailHeader(header), setting));
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow(true, true)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(false, false)]
+        public void 判定_手動のヘッダ検証では設定にかかわらず認証結果のヘッダが無いことを知らせる(bool isShowWarningWhenSpoofingRisk, bool isShowWarningWhenNoAuthenticationResults)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = isShowWarningWhenSpoofingRisk, IsShowWarningWhenNoAuthenticationResults = isShowWarningWhenNoAuthenticationResults };
+
+            var result = InvokeDetermineManualWarnings(AnalysisResults("NONE", "NONE", "NONE", "NONE", "NONE", authHeaders: "FALSE"), setting);
+
+            Assert.AreEqual("NoAuthenticationResults", result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 設定_認証結果のヘッダが無い場合の警告は既定で有効()
+        {
+            Assert.IsTrue(new SecurityForReceivedMail().IsShowWarningWhenNoAuthenticationResults);
         }
 
         [DataTestMethod, TestCategory("MailHeaderHandler")]
@@ -737,8 +896,12 @@ namespace OutlookOkanTest
         [DataTestMethod, TestCategory("MailHeaderHandler")]
         [DataRow("PASS", "PASS", "")]
         [DataRow("SOFTFAIL", "PASS", "SpfFail")]
-        [DataRow("NEUTRAL", "PASS", "SpfFail")]
-        [DataRow("NONE", "PASS", "SpfFail")]
+        [DataRow("HARDFAIL", "PASS", "SpfFail")]
+        [DataRow("PERMERROR", "PASS", "SpfFail")]
+        [DataRow("POLICY", "PASS", "SpfFail")]
+        [DataRow("NEUTRAL", "PASS", "")]
+        [DataRow("NONE", "PASS", "")]
+        [DataRow("TEMPERROR", "PASS", "")]
         [DataRow("PASS", "FAIL", "DkimFail")]
         [DataRow("PASS", "NONE", "")]
         [DataRow("FAIL", "FAIL", "SpfFail,DkimFail")]
@@ -767,6 +930,25 @@ namespace OutlookOkanTest
             var result = InvokeDetermineWarnings(AnalysisResults("FAIL", "FAIL", "FAIL", "FAIL", "FAIL"), new SecurityForReceivedMail());
 
             Assert.AreEqual("", result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow(false, false, false, "PASS", "NONE", "FAIL", "SpoofingRisk")]
+        [DataRow(false, true, false, "PASS", "NONE", "FAIL", "SpoofingRisk")]
+        [DataRow(false, false, true, "PASS", "NONE", "FAIL", "SpoofingRisk")]
+        [DataRow(false, true, false, "FAIL", "NONE", "FAIL", "SpoofingRisk,SpfFail")]
+        [DataRow(false, true, false, "FAIL", "NONE", "PASS", "SpfFail")]
+        [DataRow(false, true, true, "PASS", "NONE", "PASS", "")]
+        [DataRow(true, true, true, "FAIL", "NONE", "FAIL", "SpoofingRisk")]
+        [DataRow(false, true, true, "FAIL", "FAIL", "FAIL", "SpoofingRisk,SpfFail,DkimFail")]
+        [DataRow(false, false, true, "PASS", "FAIL", "PASS", "DkimFail")]
+        public void 判定_手動のヘッダ検証では有効な警告の種類に加えてなりすましの危険性も判定する(bool isSpoofing, bool isSpf, bool isDkim, string spf, string dkim, string dmarc, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = isSpoofing, IsShowWarningWhenSpfFails = isSpf, IsShowWarningWhenDkimFails = isDkim };
+
+            var result = InvokeDetermineManualWarnings(AnalysisResults(spf, "FAIL", dkim, "NONE", dmarc), setting);
+
+            Assert.AreEqual(expected, result);
         }
 
         [DataTestMethod, TestCategory("MailHeaderHandler")]
@@ -834,18 +1016,56 @@ namespace OutlookOkanTest
         }
 
         [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=bounce.example; dkim=none (message not signed) header.d=none;dmarc=none action=none header.from=sender.example;compauth=pass reason=109", "PASS")]
+        [DataRow("spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=bounce.example; dmarc=none action=none header.from=sender.example;compauth=softpass reason=202", "SOFTPASS")]
+        [DataRow("spf=pass (sender IP is 192.0.2.1) smtp.mailfrom=bounce.example; dmarc=none action=none header.from=sender.example", "NONE")]
+        [DataRow("spf=pass (compauth=pass) smtp.mailfrom=bounce.example; dmarc=none header.from=\"compauth=pass; compauth=pass\"", "NONE")]
+        public void ヘッダ解析_受信サーバーのcompauthを読み取る(string authenticationResults, string expected)
+        {
+            var header = Header(
+                $"Authentication-Results: {authenticationResults}",
+                "Received: from mail.bounce.example (192.0.2.1) by mx.example.jp with SMTP",
+                "Authentication-Results: spf=pass smtp.mailfrom=sender.example;compauth=pass reason=100",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual(expected, result["Composite Authentication"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ヘッダ解析_Received_SPFのすぐ下にある認証結果は信頼する(bool hasReceivedAbove)
+        {
+            var lines = new List<string>
+            {
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1; envelope-from=info@sender.example",
+                "Authentication-Results: mx.example.jp; dkim=pass header.d=sender.example; dmarc=pass header.from=sender.example",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: info@sender.example"
+            };
+            if (hasReceivedAbove) lines.Insert(0, "Received: from mx.example.jp by mailbox.example.jp with LMTP");
+
+            var result = InvokeValidateEmailHeader(Header(lines.ToArray()));
+
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("PASS", result["DMARC"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
         [DataRow("X-MS-Exchange-Organization-AuthAs: Internal", "TRUE")]
         [DataRow("x-ms-exchange-organization-authas: internal", "TRUE")]
         [DataRow("X-MS-Exchange-Organization-AuthAs: Anonymous", "FALSE")]
         [DataRow("X-MS-Exchange-Organization-AuthAs: Internal\r\nX-MS-Exchange-Organization-AuthAs: Anonymous", "FALSE")]
         [DataRow("X-Other: value", "FALSE")]
-        public void ヘッダ解析_Exchangeの認証元が組織内の場合だけInternalをTRUEにする(string authAsLines, string expected)
+        public void ヘッダ解析_Exchangeの認証元が組織内の場合だけExchange_InternalをTRUEにする(string authAsLines, string expected)
         {
             var header = Header("From: user@example.jp", authAsLines);
 
             var result = InvokeValidateEmailHeader(header);
 
-            Assert.AreEqual(expected, result["Internal"]);
+            Assert.AreEqual(expected, result["Exchange Internal"]);
         }
 
         [DataTestMethod, TestCategory("MailHeaderHandler")]
@@ -854,6 +1074,8 @@ namespace OutlookOkanTest
         [DataRow("ARC-Authentication-Results: i=1; mx.example.jp; spf=pass", "TRUE")]
         [DataRow("Authentication-Results-Original: mx.example.jp; spf=pass", "TRUE")]
         [DataRow("authentication-results: mx.example.jp; spf=pass", "TRUE")]
+        [DataRow("Authentication-Results: mx.example.jp; none", "TRUE")]
+        [DataRow("Authentication-Results:", "TRUE")]
         [DataRow("X-Other: value", "FALSE")]
         public void ヘッダ解析_認証結果のヘッダの有無を判定する(string line, string expected)
         {
@@ -1245,6 +1467,33 @@ namespace OutlookOkanTest
 
             Assert.AreEqual("PASS", result["SPF"]);
             Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler"), Timeout(10000)]
+        [DataRow("Authentication-Results: mx.example.jp; spf=pass reason=\"", "")]
+        [DataRow("Authentication-Results: mx.example.jp; spf=pass reason=\"", "\\")]
+        [DataRow("Received-SPF: Pass reason=\"", "")]
+        public void ヘッダ解析_閉じていない引用符の中にエスケープされた引用符が大量にあってもすぐに終わる(string beginning, string ending)
+        {
+            var header = Header(beginning + string.Concat(Enumerable.Repeat("\\\"", 128 * 1024)) + ending, "From: info@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_閉じていない引用符より後ろの値は使わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass reason=\"x smtp.mailfrom=bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("NONE", result["SPF Alignment"]);
         }
 
         [DataTestMethod, TestCategory("MailHeaderHandler")]

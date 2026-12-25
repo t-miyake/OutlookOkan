@@ -19,6 +19,7 @@ namespace OutlookOkan.Types
         public bool IsShowWarningWhenSpoofingRisk { get; set; }
         public bool IsShowWarningWhenDmarcNotImplemented { get; set; }
         public bool IsExcludeInternalDomainWithoutAuthenticationResults { get; set; }
+        public bool IsShowWarningWhenNoAuthenticationResults { get; set; } = true;
     }
 
     public sealed class SecurityForReceivedMailMap : ClassMap<SecurityForReceivedMail>
@@ -69,6 +70,10 @@ namespace OutlookOkan.Types
 
             _ = Map(m => m.IsExcludeInternalDomainWithoutAuthenticationResults).Index(14).TypeConverterOption
                 .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
+
+            //以前のバージョンの設定にはこの項目が無いため、無い場合は有効とする。(以前と同じように警告するため)
+            _ = Map(m => m.IsShowWarningWhenNoAuthenticationResults).Index(15).TypeConverterOption
+                .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(true);
         }
     }
 }

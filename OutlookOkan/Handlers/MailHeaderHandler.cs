@@ -18,6 +18,7 @@ namespace OutlookOkan.Handlers
         internal enum Warning
         {
             SpoofingRisk,
+            NoAuthenticationResults,
             SpfFail,
             DkimFail
         }
@@ -36,11 +37,14 @@ namespace OutlookOkan.Handlers
         private static readonly Regex SpfIpRegex = new Regex(@"(?:sender IP is|designates?|use of)\s+(?<ip>\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]*:[0-9A-Fa-f:.]+)(?![\w.:@-])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ReceivedSpfResultRegex = new Regex(@"^\s*(?<result>pass|fail|softfail|neutral|none|temperror|permerror)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ReceivedSpfDomainRegex = new Regex(@"\bdomain of (?:transitioning )?(?<domain>[^\s()]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex KeyValueRegex = new Regex(@"""(?:[^""\\]|\\.)*""|(?<![A-Za-z0-9_.-])(?<key>[A-Za-z0-9_.-]+)\s*=\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""(?<domain>@[^\s;""]+)?|(?<token>[^\s;""]+))", RegexOptions.Compiled);
+        // 閉じていない引用符は、末尾までを1つの文字列とみなす。(長いヘッダでも解析が遅くならないようにするため)
+        private static readonly Regex KeyValueRegex = new Regex(@"""(?:[^""\\]|\\.)*(?:""|\\?\z)|(?<![A-Za-z0-9_.-])(?<key>[A-Za-z0-9_.-]+)\s*=\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""(?<domain>@[^\s;""]+)?|(?<token>[^\s;""]+))", RegexOptions.Compiled);
         private static readonly Regex AuthservIdTokenRegex = new Regex(@"^\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""|(?<token>[^\s""]+))", RegexOptions.Compiled);
         private const char CommentMask = '\u0001';
         private static readonly Regex TrustedAuthservIdRegex = new Regex(@"^\s*(?<id>[^\s;()""\\]+)(?:\s+1)?\s*$", RegexOptions.Compiled);
         private static readonly HashSet<string> AuthenticationHeaderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Authentication-Results", "Received-SPF", "ARC-Authentication-Results", "Authentication-Results-Original" };
+        // SPFの検証に失敗したとはいえない結果。(NONEとNEUTRALは同じ扱いとする。RFC 7208 8.2)
+        private static readonly HashSet<string> SpfNotFailedResults = new HashSet<string> { "PASS", "NONE", "NEUTRAL", "TEMPERROR" };
 
         /// <summary>
         /// メールヘッダを解析し、SPF、DKIM、DMARCなどの検証結果を返す
@@ -77,9 +81,10 @@ namespace OutlookOkan.Handlers
                 ["DKIM Domain"] = "NONE",
                 ["DKIM Alignment"] = "NONE",
                 ["DMARC"] = "NONE",
+                ["Composite Authentication"] = "NONE",
                 ["Authserv-ID"] = "NONE",
                 ["Auth Headers"] = "FALSE",
-                ["Internal"] = "FALSE"
+                ["Exchange Internal"] = "FALSE"
             };
 
             var fields = ParseHeaderFields(emailHeader);
@@ -88,7 +93,7 @@ namespace OutlookOkan.Handlers
             var authAs = fields.Where(x => x.Key.Equals("X-MS-Exchange-Organization-AuthAs", StringComparison.OrdinalIgnoreCase)).Select(x => x.Value.Trim()).ToList();
             if (authAs.Count != 0 && authAs.All(x => x.Equals("Internal", StringComparison.OrdinalIgnoreCase)))
             {
-                results["Internal"] = "TRUE";
+                results["Exchange Internal"] = "TRUE";
             }
 
             if (fields.Any(x => AuthenticationHeaderNames.Contains(x.Key)))
@@ -111,7 +116,7 @@ namespace OutlookOkan.Handlers
                 results["ReturnPath Domain"] = returnPathDomain;
             }
 
-            // 差出人(MAIL FROM)が空のメールでは、HELO の検証結果が MAIL FROM の検証結果になる。(RFC 7208 2.4)
+            // 差出人(MAIL FROM)が空のメールでは、HELOの検証結果を使う。(RFC 7208 2.4)
             var isNullReversePath = returnPath != null && Regex.IsMatch(returnPath, @"^\s*<\s*>\s*$");
 
             var trustedResults = GetTrustedAuthenticationResults(fields, trustedAuthservIds, out var trustedRangeStart, out var trustedRangeEnd);
@@ -120,33 +125,28 @@ namespace OutlookOkan.Handlers
                 results["Authserv-ID"] = trustedResults[0].AuthservId.Length != 0 ? trustedResults[0].AuthservId : "(empty)";
             }
 
+            var isTrustedAuthservIdConfigured = trustedAuthservIds != null && trustedAuthservIds.Count != 0;
+
             // SPF検証
             var spfDomain = returnPathDomain;
             var spf = FindMailFromSpfResult(trustedResults, isNullReversePath);
             if (spf != null)
             {
                 results["SPF"] = spf.Result;
-                // Authentication-Results に IP が無い場合は、受信サーバーの Received-SPF から補う。(表示用)
+                // Authentication-ResultsにIPが無い場合は、受信サーバーのReceived-SPFから補う。(表示用)
                 results["SPF IP"] = ExtractSpfIp(spf.RawText) ?? ExtractSpfIp(FindReceiverReceivedSpf(fields, true, trustedRangeStart, trustedRangeEnd, isNullReversePath)) ?? "NONE";
                 spfDomain = DomainOf(spf.GetProperty("smtp.mailfrom")) ?? (isNullReversePath ? DomainOf(spf.GetProperty("smtp.helo")) : null) ?? DescribedSpfDomain(spf.RawText) ?? returnPathDomain;
             }
             else
             {
                 // 信頼するauthserv-idが設定されている場合、位置だけで選んだReceived-SPFは使わない。
-                var isTrustedAuthservIdConfigured = trustedAuthservIds != null && trustedAuthservIds.Count != 0;
                 var receivedSpf = FindReceiverReceivedSpf(fields, isTrustedAuthservIdConfigured || trustedResults.Count != 0, trustedRangeStart, trustedRangeEnd, isNullReversePath);
-                var receivedSpfMatch = receivedSpf is null ? Match.Empty : ReceivedSpfResultRegex.Match(receivedSpf);
-                if (receivedSpfMatch.Success)
+                var receivedSpfResult = ParseReceivedSpf(receivedSpf, returnPathDomain, out var receivedSpfDomain);
+                if (receivedSpfResult != null)
                 {
-                    results["SPF"] = receivedSpfMatch.Groups["result"].Value.ToUpperInvariant();
+                    results["SPF"] = receivedSpfResult;
                     results["SPF IP"] = ExtractSpfIp(receivedSpf) ?? "NONE";
-                    var envelopeFrom = GetPropertyValue(receivedSpf, "envelope-from")?.Trim();
-
-                    // HELO を検証した結果と、差出人(MAIL FROM)が空のメールの結果は、HELO のドメインを検証したもの。(RFC 7208 2.4)
-                    var isHeloDomainResult = "helo".Equals(GetPropertyValue(receivedSpf, "identity"), StringComparison.OrdinalIgnoreCase) || envelopeFrom == "" || envelopeFrom == "<>";
-                    spfDomain = isHeloDomainResult
-                        ? DomainOf(GetPropertyValue(receivedSpf, "helo"))
-                        : DomainOf(envelopeFrom) ?? DescribedSpfDomain(receivedSpf) ?? returnPathDomain;
+                    spfDomain = receivedSpfDomain;
                 }
             }
 
@@ -187,14 +187,30 @@ namespace OutlookOkan.Handlers
                 results["DMARC"] = dmarc.Result;
             }
 
+            // Exchange Onlineの総合判定
+            var compositeAuthentication = FirstMethodResults(trustedResults, "compauth").FirstOrDefault();
+            if (compositeAuthentication != null)
+            {
+                results["Composite Authentication"] = compositeAuthentication.Result;
+            }
+
+            // Received-SPFとの間にReceivedを挟んで下にあるAuthentication-Resultsを使った場合は、Received-SPFの結果も返す。(どちらを受信サーバーが付けたかを、並びから判断できないため)
+            var topReceivedSpfIndex = IndexOfField(fields, "Received-SPF", 0);
+            var nextReceivedIndex = IndexOfField(fields, "Received", topReceivedSpfIndex + 1);
+            if (!isTrustedAuthservIdConfigured && trustedResults.Count != 0 && topReceivedSpfIndex >= 0 && nextReceivedIndex >= 0 && nextReceivedIndex < trustedRangeStart)
+            {
+                results["Received-SPF"] = ParseReceivedSpf(FindReceiverReceivedSpf(fields, false, trustedRangeStart, trustedRangeEnd, isNullReversePath), returnPathDomain, out var topReceivedSpfDomain) ?? "NONE";
+                results["Received-SPF Alignment"] = topReceivedSpfDomain is null || fromDomain is null ? "NONE" : IsAligned(topReceivedSpfDomain, fromDomain) ? "PASS" : "FAIL";
+            }
+
             return results;
         }
 
         /// <summary>
         /// 解析結果から、ヘッダ解析の警告の対象外か否かを判定する。(自動の警告と手動のヘッダ検証で共通)
         /// </summary>
-        /// <param name="analysisResults">ValidateEmailHeader の解析結果</param>
-        /// <param name="senderAddress">Outlook から取得した送信者のアドレス(取得できない場合は null)</param>
+        /// <param name="analysisResults">ValidateEmailHeaderの解析結果</param>
+        /// <param name="senderAddress">Outlookから取得した送信者のアドレス(取得できない場合はnull)</param>
         /// <param name="exceptionAddresses">ヘッダ解析の例外アドレス(小文字)</param>
         /// <param name="isExchangeStore">メールがExchangeのストア(メールボックス等)にあるか。判定できない場合はnull(内部メールとしない)</param>
         /// <param name="internalDomains">内部ドメイン</param>
@@ -211,7 +227,7 @@ namespace OutlookOkan.Handlers
 
             //内部から内部へのメールの場合、警告は行わない。
             //Exchangeのメールボックスでは、Exchangeが組織内からと判定し、かつ認証結果が無いメールを内部とする。(外部からのメールのこのヘッダはExchangeが除去する)
-            if (isExchangeStore == true && analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && analysisResults["Internal"] == "TRUE")
+            if (isExchangeStore == true && analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && !analysisResults.ContainsKey("Received-SPF") && analysisResults["Exchange Internal"] == "TRUE")
             {
                 return Exclusion.InternalMail;
             }
@@ -253,25 +269,36 @@ namespace OutlookOkan.Handlers
         /// <summary>
         /// 解析結果と設定から、表示する警告を判定する。(自動の警告と手動のヘッダ検証で共通)
         /// </summary>
-        /// <param name="analysisResults">ValidateEmailHeader の解析結果</param>
+        /// <param name="analysisResults">ValidateEmailHeaderの解析結果</param>
         /// <param name="setting">受信メールのセキュリティ設定</param>
         /// <returns>表示する警告</returns>
         internal static List<Warning> DetermineWarnings(Dictionary<string, string> analysisResults, SecurityForReceivedMail setting)
         {
             var warnings = new List<Warning>();
 
+            //Received-SPFの結果もある場合は、どちらかに問題があれば警告する。
+            var hasReceivedSpf = analysisResults.TryGetValue("Received-SPF", out var receivedSpf);
+
             //「なりすまし(送信元偽装)の危険性がある場合に警告する。」機能が有効な場合、SPFやDKIM単独の確認は行わない。
             if (setting.IsShowWarningWhenSpoofingRisk)
             {
-                // From を解析できない場合は、受信サーバーの DMARC の判定にかかわらず警告する。(DMARC が検証した From と、表示される From が異なるおそれがある)
+                // Fromを解析できない場合は、受信サーバーのDMARCの判定にかかわらず警告する。(DMARCが検証したFromと、表示されるFromが異なるおそれがあるため)
                 var isFromUnparsable = analysisResults["From Domain"] == "NONE";
 
+                //受信サーバーの認証結果が無い場合は、なりすましの危険性を判定できない。
+                if (!isFromUnparsable && analysisResults["Auth Headers"] == "FALSE")
+                {
+                    if (setting.IsShowWarningWhenNoAuthenticationResults) warnings.Add(Warning.NoAuthenticationResults);
+                    return warnings;
+                }
+
+                var isReceivedSpfRisk = hasReceivedSpf && DetermineDmarcResult(receivedSpf, analysisResults["Received-SPF Alignment"], "NONE", "NONE") == "FAIL";
                 if (setting.IsShowWarningWhenDmarcNotImplemented)
                 {
                     //DMARCがPASSでない場合、常に警告
-                    if (isFromUnparsable || analysisResults["DMARC"] != "PASS") warnings.Add(Warning.SpoofingRisk);
+                    if (isFromUnparsable || isReceivedSpfRisk || analysisResults["DMARC"] != "PASS") warnings.Add(Warning.SpoofingRisk);
                 }
-                else if (isFromUnparsable || IsSpoofingRisk(analysisResults))
+                else if (isFromUnparsable || isReceivedSpfRisk || IsSpoofingRisk(analysisResults))
                 {
                     warnings.Add(Warning.SpoofingRisk);
                 }
@@ -280,7 +307,7 @@ namespace OutlookOkan.Handlers
             }
 
             //SPFレコードの検証に失敗した場合に警告を表示する。
-            if (setting.IsShowWarningWhenSpfFails && analysisResults["SPF"] != "PASS")
+            if (setting.IsShowWarningWhenSpfFails && (!SpfNotFailedResults.Contains(analysisResults["SPF"]) || (hasReceivedSpf && !SpfNotFailedResults.Contains(receivedSpf))))
             {
                 warnings.Add(Warning.SpfFail);
             }
@@ -295,8 +322,29 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
+        /// 手動のヘッダ検証で表示する警告を判定する。(有効な警告の種類に加えて、なりすましの危険性も判定する)
+        /// </summary>
+        /// <param name="analysisResults">ValidateEmailHeaderの解析結果</param>
+        /// <param name="setting">受信メールのセキュリティ設定</param>
+        /// <returns>表示する警告</returns>
+        internal static List<Warning> DetermineManualWarnings(Dictionary<string, string> analysisResults, SecurityForReceivedMail setting)
+        {
+            var warnings = DetermineWarnings(analysisResults, setting);
+            if (setting.IsShowWarningWhenSpoofingRisk)
+            {
+                //手動のヘッダ検証では、受信サーバーの認証結果が無いことを設定にかかわらず知らせる。
+                if (warnings.Count == 0 && analysisResults["Auth Headers"] == "FALSE") warnings.Add(Warning.NoAuthenticationResults);
+                return warnings;
+            }
+
+            warnings.InsertRange(0, DetermineWarnings(analysisResults, new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true }));
+            return warnings;
+        }
+
+        /// <summary>
         /// なりすましの危険性を判定する。
-        /// 受信サーバーの DMARC の判定(pass / fail)があればそれに従い、判定が無い(送信元が DMARC を導入していない、または一時的・恒久的なエラー)場合だけ独自判定する。
+        /// 受信サーバーのDMARCの判定(pass / fail)があればそれに従い、無い場合だけ独自判定する。(送信元がDMARCを導入していない場合や、一時的・恒久的なエラーの場合)
+        /// ただし、Exchange Onlineの総合判定(compauth)がpassの場合は、危険性が無いとみなす。
         /// </summary>
         private static bool IsSpoofingRisk(Dictionary<string, string> analysisResults)
         {
@@ -305,12 +353,11 @@ namespace OutlookOkan.Handlers
                 case "PASS":
                 case "BESTGUESSPASS":
                     return false;
-                case "NONE":
-                case "TEMPERROR":
-                case "PERMERROR":
-                    return DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"]) == "FAIL";
-                default:
+                case "FAIL":
                     return true;
+                default:
+                    if (analysisResults["Composite Authentication"] == "PASS") return false;
+                    return DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"]) == "FAIL";
             }
         }
 
@@ -335,7 +382,7 @@ namespace OutlookOkan.Handlers
             }
 
             // NONEはFAILとして扱う
-            // SOFTFAIL など、PASS 以外の結果もすべて FAIL として扱う(DMARC は PASS だけを認証の成功とする)
+            // SOFTFAILなど、PASS以外の結果はすべてFAILとして扱う。(DMARCはPASSだけを認証の成功とするため)
             spfResult = spfResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
             spfAlignmentResult = spfAlignmentResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
             dkimResult = dkimResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
@@ -423,19 +470,19 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// 受信サーバーが付与した(信頼する) Authentication-Results を返す。
-        /// 最上位の Authentication-Results から、その下にある最初の Received の手前までを受信サーバーの範囲とし、
-        /// その範囲にある最上位と同じ authserv-id のものだけを信頼する。
-        /// 送信者が偽造したヘッダは受信サーバーが付与した Received より下にしか置けないため、この範囲に含まれない。
-        /// ただし、すべての Received より上にある Received-SPF(最終的な受信サーバーが付与したもの)より下に、
-        /// Received を挟んで置かれた Authentication-Results は、受信サーバーより下(送信者側)にあるものとみなし、信頼しない。
+        /// 受信サーバーが付与した(信頼する)Authentication-Resultsを返す。
+        /// 最上位のAuthentication-Resultsから、次のReceivedの手前までを受信サーバーの範囲とし、
+        /// その範囲にある最上位と同じauthserv-idのものだけを信頼する。
+        /// 送信者が偽造したヘッダは、受信サーバーが付与したReceivedより下にしか置けないため、この範囲に含まれない。
+        /// ただし、すべてのReceivedより上にReceived-SPF(最終的な受信サーバーが付与したもの)がある場合は、
+        /// Receivedを挟んで下にあるAuthentication-Resultsを、送信者側のものとみなして信頼しない。
         /// 信頼するauthserv-idが設定されている場合は、そのauthserv-idを持つ最上位のAuthentication-Resultsから次のReceivedの手前までにある、同じauthserv-idのものだけを信頼する。
         /// 範囲の外に設定したauthserv-idのものがある場合や、範囲の中に設定した別のauthserv-idのものがある場合は、何も信頼しない。
-        /// ARC-Authentication-Results や Authentication-Results-Original は対象外。
+        /// ARC-Authentication-ResultsやAuthentication-Results-Originalは対象外。
         /// </summary>
         /// <param name="fields">ヘッダのフィールド一覧(上から順)</param>
         /// <param name="trustedAuthservIds">信頼するauthserv-id(大文字と小文字を区別する)。nullまたは空の場合は、ヘッダの位置から判断する</param>
-        /// <param name="trustedRangeStart">受信サーバーの範囲の始端(信頼する最上位の Authentication-Results の位置)</param>
+        /// <param name="trustedRangeStart">受信サーバーの範囲の始端(信頼する最上位のAuthentication-Resultsの位置)</param>
         /// <param name="trustedRangeEnd">受信サーバーの範囲の終端(この位置より前のフィールドが範囲内)</param>
         private static List<AuthenticationResultsField> GetTrustedAuthenticationResults(IList<KeyValuePair<string, string>> fields, ICollection<string> trustedAuthservIds, out int trustedRangeStart, out int trustedRangeEnd)
         {
@@ -513,10 +560,11 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// 受信サーバーが付与したとみなせる Received-SPF を返す。
+        /// 受信サーバーが付与したとみなせるReceived-SPFを返す。
         /// 信頼するauthserv-idが未設定で、信頼するAuthentication-Resultsも無い場合は、最上位のReceived-SPFを使う。それ以外の場合は、すべてのReceivedより上にあるもの、
         /// または信頼するAuthentication-Resultsと同じ範囲(その下から次のReceivedまで)にあるものを使う。
         /// これらの範囲の外にあるReceived-SPFは、送信者が偽造できるため使わない。
+        /// ただし、受信サーバーが付けた認証結果を並びから判断できない場合は、最上位のReceived-SPFの結果も別に求める。
         /// </summary>
         private static string FindReceiverReceivedSpf(IList<KeyValuePair<string, string>> fields, bool hasTrustedResults, int trustedRangeStart, int trustedRangeEnd, bool isNullReversePath)
         {
@@ -537,7 +585,7 @@ namespace OutlookOkan.Handlers
                 var isReceiverRange = hasTrustedResults ? i < topReceivedIndex || (i > trustedRangeStart && i < trustedRangeEnd) : i < receivedSpfRangeEnd;
                 if (!isReceiverRange) continue;
 
-                // HELO だけを検証した結果は使わない。(受信サーバーの範囲より下は探さない)
+                // HELOだけを検証した結果は使わない。(受信サーバーの範囲より下は探さない)
                 if (!isNullReversePath && "helo".Equals(GetPropertyValue(fields[i].Value, "identity"), StringComparison.OrdinalIgnoreCase)) continue;
 
                 return fields[i].Value;
@@ -547,9 +595,28 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// 信頼する Authentication-Results のうち spf を含む最上位のものから、MAIL FROM の SPF の結果を返す。
-        /// DMARC が使うのは MAIL FROM の SPF だけなので、smtp.mailfrom の結果を優先し、HELO だけを検証した結果は使わない。
-        /// ただし差出人(MAIL FROM)が空のメールでは、HELO の検証結果を使う。
+        /// Received-SPFの値から、SPFの結果と、SPFで検証したドメインを読み取る。結果を読み取れない場合はnullを返す。
+        /// </summary>
+        private static string ParseReceivedSpf(string receivedSpf, string returnPathDomain, out string spfDomain)
+        {
+            spfDomain = null;
+            var match = receivedSpf is null ? Match.Empty : ReceivedSpfResultRegex.Match(receivedSpf);
+            if (!match.Success) return null;
+
+            var envelopeFrom = GetPropertyValue(receivedSpf, "envelope-from")?.Trim();
+
+            // HELOを検証した結果と、差出人(MAIL FROM)が空のメールの結果は、HELOのドメインを検証したもの。(RFC 7208 2.4)
+            var isHeloDomainResult = "helo".Equals(GetPropertyValue(receivedSpf, "identity"), StringComparison.OrdinalIgnoreCase) || envelopeFrom == "" || envelopeFrom == "<>";
+            spfDomain = isHeloDomainResult
+                ? DomainOf(GetPropertyValue(receivedSpf, "helo"))
+                : DomainOf(envelopeFrom) ?? DescribedSpfDomain(receivedSpf) ?? returnPathDomain;
+            return match.Groups["result"].Value.ToUpperInvariant();
+        }
+
+        /// <summary>
+        /// 信頼するAuthentication-Resultsのうちspfを含む最上位のものから、MAIL FROMのSPFの結果を返す。
+        /// DMARCが使うのはMAIL FROMのSPFだけなので、smtp.mailfromの結果を優先し、HELOだけを検証した結果は使わない。
+        /// ただし差出人(MAIL FROM)が空のメールでは、HELOの検証結果を使う。
         /// </summary>
         private static MethodResult FindMailFromSpfResult(IEnumerable<AuthenticationResultsField> trustedResults, bool isNullReversePath)
         {
@@ -570,7 +637,7 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// 指定した認証方式の結果を、その方式を含む最上位の Authentication-Results から取得する。
+        /// 指定した認証方式の結果を、その方式を含む最上位のAuthentication-Resultsから取得する。
         /// </summary>
         private static List<MethodResult> FirstMethodResults(IEnumerable<AuthenticationResultsField> trustedResults, string method)
         {
@@ -591,7 +658,7 @@ namespace OutlookOkan.Handlers
             var startIndex = 0;
             if (segments.Count != 0)
             {
-                // 最初の区切りが方式の結果でなければ authserv-id とする。引用符で囲まれたものは引用符の中の全体を authserv-id とする。
+                // 最初の区切りが方式の結果でなければauthserv-idとする。引用符で囲まれたものは引用符の中の全体をauthserv-idとする。
                 var firstSegment = StripComments(segments[0]);
                 if (!MethodResultRegex.IsMatch(firstSegment))
                 {
@@ -721,8 +788,8 @@ namespace OutlookOkan.Handlers
 
         /// <summary>
         /// Fromヘッダから差出人のメールアドレスを取り出す。
-        /// 表示名(引用符・コメント)の中にあるアドレスには惑わされず、山括弧内のアドレスを採用する。
-        /// From が無い・複数ある・複数のアドレスを含む・解析できない場合は null を返す。
+        /// 表示名(引用符・コメント)の中にあるアドレスは使わず、山括弧内のアドレスを使う。
+        /// Fromが無い・複数ある・複数のアドレスを含む・解析できない場合はnullを返す。
         /// </summary>
         private static string ExtractFromAddress(IEnumerable<KeyValuePair<string, string>> fields)
         {
@@ -731,7 +798,7 @@ namespace OutlookOkan.Handlers
 
             var value = fromValues[0];
 
-            // 引用符内の文字を \0、コメント内の文字を CommentMask に置き換えた文字列で、構文上の記号を探す。
+            // 引用符内の文字を\0、コメント内の文字をCommentMaskに置き換えた文字列で、構文上の記号を探す。
             var masked = new StringBuilder(value.Length);
             var commentDepth = 0;
             var inQuote = false;
@@ -778,7 +845,7 @@ namespace OutlookOkan.Handlers
             var closeIndex = maskedValue.IndexOf('>');
             if (openIndex >= 0 || closeIndex >= 0)
             {
-                // 山括弧は一組だけで、その後ろに何も無いものに限る。(複数のアドレスや余分な構文を含む From は解析不能とする)
+                // 山括弧が一組だけで、その後ろに何も無いものに限る。(複数のアドレスや余分な構文を含むFromは解析不能とする)
                 if (openIndex < 0 || closeIndex < openIndex || maskedValue.LastIndexOf('<') != openIndex || maskedValue.LastIndexOf('>') != closeIndex) return null;
                 if (maskedValue.Substring(0, openIndex).IndexOfAny(new[] { ',', ';' }) >= 0 || maskedValue.Substring(closeIndex + 1).Any(x => x != CommentMask && !char.IsWhiteSpace(x))) return null;
 
@@ -789,7 +856,7 @@ namespace OutlookOkan.Handlers
                 address = RemoveMasked(value, maskedValue, keepQuoted: true).Trim();
             }
 
-            // 引用符の外に空白・カンマ・セミコロンがあるもの(表示名とアドレスが山括弧なしで並んでいる、複数のアドレスを含む等)と、@ が一つでないものは解析不能とする。
+            // 引用符の外に空白・カンマ・セミコロンがあるものと、@が一つでないものは解析不能とする。(表示名とアドレスが山括弧なしで並んでいる場合や、複数のアドレスを含む場合など)
             var unquoted = RemoveMasked(address, MaskQuoted(address), keepQuoted: false);
             if (address.Length == 0 || unquoted.Any(x => char.IsWhiteSpace(x) || x == ',' || x == ';') || unquoted.Count(x => x == '@') != 1) return null;
 
@@ -800,7 +867,7 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// masked で CommentMask(コメント)に置き換えた文字を取り除く。keepQuoted が true なら引用符内の文字は残す。
+        /// maskedでCommentMask(コメント)に置き換えた文字を取り除く。keepQuotedがtrueなら引用符内の文字は残す。
         /// </summary>
         private static string RemoveMasked(string original, string masked, bool keepQuoted)
         {
@@ -880,7 +947,7 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// 説明文の「domain of ...」から、SPF で検証したドメインを返す。引用されたローカル部の中の空白で切れないよう、引用符の中を伏せてから探す。
+        /// 説明文の「domain of ...」から、SPFで検証したドメインを返す。(引用されたローカル部の中の空白で切れないよう、引用符の中を伏せてから探す)
         /// </summary>
         private static string DescribedSpfDomain(string text)
         {
@@ -889,7 +956,7 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// SPF で検証した IP を返す。トップレベルの client-ip を優先し、無ければ説明文の「sender IP is」などの後ろから取る。(引用符の中は送信者が決められるため使わない)
+        /// SPFで検証したIPを返す。client-ipを優先し、無ければ説明文の「sender IP is」などの後ろから取り出す。(引用符の中は送信者が決められるため使わない)
         /// </summary>
         private static string ExtractSpfIp(string text)
         {
@@ -903,7 +970,7 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
-        /// key=value の値を返す。コメントの中や、引用符で囲まれた値の中にある key=value は対象にしない。
+        /// key=valueの値を返す。(コメントの中や、引用符で囲まれた値の中にあるkey=valueは対象外)
         /// </summary>
         private static string GetPropertyValue(string text, string propertyName)
         {

@@ -533,7 +533,7 @@ Closing the edit screen will not send this email.</value>
 
 Register a domain to be handled as an internal (company) domain.
 
-The domain of the sender's email address is always treated as an internal domain.</value>
+When sending mail, the domain of the sender's email address is always treated as an internal domain.</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>Exclusion settings</value>
@@ -873,14 +873,20 @@ If there is no recipient corresponding to the keywords in the body of the e-mail
   <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
     <value>This email was determined to be internal, so it is not subject to warnings.</value>
   </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>The risk of spoofing cannot be determined because there are no authentication results from the receiving server.</value>
+  </data>
   <data name="MailHeaderNoWarning" xml:space="preserve">
     <value>No problems that require a warning were found.</value>
   </data>
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>An error occurred while verifying the header.</value>
   </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>Also display a warning if there are no authentication result headers at all. (Recommended: enabled. Disable it if the receiving server does not add authentication results and a warning appears for every email.)</value>
+  </data>
   <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
-    <value>Do not warn about mail that is from a domain registered in "Internal domain" and has no authentication results (Authentication-Results, etc.) from the receiving server. (Use only if the receiving server always adds authentication results to mail from outside. Not applied to Exchange mailboxes.)</value>
+    <value>Do not warn about mail from a domain registered in "Internal domain" if it has no authentication results (Authentication-Results, etc.) from the receiving server. (Enable only if the receiving server always adds authentication results to mail from outside. Your own domain must also be registered. Not applied to Exchange mailboxes.)</value>
   </data>
   <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
     <value>Header analysis trusted server</value>
@@ -892,11 +898,13 @@ If there is no recipient corresponding to the keywords in the body of the e-mail
     <value>Register the authserv-id (such as the host name at the beginning) of the Authentication-Results added by the receiving server, exactly as written in the header (case-sensitive).
 When registered, header analysis uses only the Authentication-Results with that authserv-id.
 If none is registered, the receiving server's authentication results are determined from the order of the header fields.
+For each account, register only the authserv-id of the last server that receives the mail.
 Register only if the receiving server deletes any Authentication-Results with the same authserv-id that the mail already contains.
+Applied to all accounts except Exchange mailboxes.
 e.g.) mx.example.jp</value>
   </data>
   <data name="InputAuthservId" xml:space="preserve">
-    <value>Enter an authserv-id without spaces or semicolons.</value>
+    <value>Enter an authserv-id without spaces or any of the characters ; ( ) " \</value>
   </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Mail address</value>
@@ -1023,10 +1031,10 @@ risk of infection with a virus.</value>
     <value>This email is at risk of being spoofed (sender forgery).</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>Display a warning if the sender has not implemented DMARC.</value>
+    <value>Display a warning if the sender has not implemented DMARC. (Recommended: disabled)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>Warn if the received email is at risk of spoofing (sender forgery).</value>
+    <value>Warn if the received email is at risk of spoofing (sender forgery). (Recommended: enabled)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>Verify Header</value>
