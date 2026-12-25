@@ -864,6 +864,21 @@ If there is no recipient corresponding to the keywords in the body of the e-mail
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>Header analysis exception address</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>The header of this email could not be retrieved, so it cannot be verified.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>The sender is registered as a header analysis exception address, so this email is not subject to warnings.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>This email was determined to be internal, so it is not subject to warnings.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>No problems that require a warning were found.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>An error occurred while verifying the header.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Mail address</value>
   </data>

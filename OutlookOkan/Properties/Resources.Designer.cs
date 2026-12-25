@@ -1638,6 +1638,51 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This email was determined to be internal, so it is not subject to warnings.
+        /// </summary>
+        public static string MailHeaderExcludedAsInternalMail {
+            get {
+                return ResourceManager.GetString("MailHeaderExcludedAsInternalMail", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The sender is registered as a header analysis exception address, so this email is not subject to warnings.
+        /// </summary>
+        public static string MailHeaderExcludedByExceptionAddress {
+            get {
+                return ResourceManager.GetString("MailHeaderExcludedByExceptionAddress", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The header of this email could not be retrieved, so it cannot be verified.
+        /// </summary>
+        public static string MailHeaderNotAvailable {
+            get {
+                return ResourceManager.GetString("MailHeaderNotAvailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No problems that require a warning were found.
+        /// </summary>
+        public static string MailHeaderNoWarning {
+            get {
+                return ResourceManager.GetString("MailHeaderNoWarning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to An error occurred while verifying the header.
+        /// </summary>
+        public static string MailHeaderVerificationFailed {
+            get {
+                return ResourceManager.GetString("MailHeaderVerificationFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Mail Information.
         /// </summary>
         public static string MailInfo {

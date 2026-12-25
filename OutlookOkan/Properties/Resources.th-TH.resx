@@ -863,6 +863,21 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>ที่อยู่ข้อยกเว้นการวิเคราะห์ส่วนหัว</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>ไม่สามารถดึงส่วนหัวของอีเมลนี้ได้ จึงไม่สามารถตรวจสอบได้</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>ผู้ส่งได้รับการลงทะเบียนเป็นที่อยู่ข้อยกเว้นการวิเคราะห์ส่วนหัว อีเมลนี้จึงไม่อยู่ในเป้าหมายของการเตือน</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>อีเมลนี้ถูกตัดสินว่าเป็นอีเมลภายใน จึงไม่อยู่ในเป้าหมายของการเตือน</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>ไม่พบปัญหาที่ต้องแจ้งเตือน</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>เกิดข้อผิดพลาดระหว่างการตรวจสอบส่วนหัว</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ที่อยู่อีเมล</value>
   </data>

@@ -863,6 +863,21 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>郵件頭分析例外地址</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>無法取得此郵件的郵件頭，因此無法驗證。</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>寄件者已登錄為郵件頭分析例外地址，因此不對此郵件發出警告。</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>已判定為內部郵件，因此不發出警告。</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>未發現需要警告的問題。</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>驗證郵件頭時發生錯誤。</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>電子郵件地址</value>
   </data>

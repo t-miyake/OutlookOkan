@@ -869,6 +869,21 @@ Wenn es keinen Empfänger gibt, der den Schlüsselwörtern im E-Mail-Text entspr
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>Ausnahmeadresse der Header-Analyse</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>Der Header dieser E-Mail konnte nicht abgerufen werden, daher kann er nicht überprüft werden.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>Der Absender ist als Ausnahmeadresse der Header-Analyse registriert, daher wird für diese E-Mail keine Warnung angezeigt.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>Diese E-Mail wurde als intern eingestuft, daher wird keine Warnung angezeigt.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>Es wurden keine Probleme gefunden, die eine Warnung erfordern.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>Beim Überprüfen des Headers ist ein Fehler aufgetreten.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>E-Mail-Adresse</value>
   </data>

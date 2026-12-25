@@ -6,6 +6,7 @@ using OutlookOkanTest.Types;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using OutlookOkan.Handlers;
 using Outlook = Microsoft.Office.Interop.Outlook;
 
@@ -634,6 +635,151 @@ namespace OutlookOkanTest
 
             Assert.AreEqual("NONE", result["ReturnPath Domain"]);
             Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        private static Dictionary<string, string> AnalysisResults(string spf, string spfAlignment, string dkim, string dkimAlignment, string dmarc, string internalMail = "FALSE", string fromAddress = "user@sender.example")
+        {
+            return new Dictionary<string, string>
+            {
+                ["From Domain"] = fromAddress.Contains("@") ? fromAddress.Substring(fromAddress.LastIndexOf('@') + 1) : "NONE",
+                ["From Address"] = fromAddress,
+                ["SPF"] = spf,
+                ["SPF Alignment"] = spfAlignment,
+                ["DKIM"] = dkim,
+                ["DKIM Alignment"] = dkimAlignment,
+                ["DMARC"] = dmarc,
+                ["Internal"] = internalMail
+            };
+        }
+
+        private static string InvokeDetermineWarnings(Dictionary<string, string> analysisResults, SecurityForReceivedMail setting)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
+            var warnings = (System.Collections.IEnumerable)privateType.InvokeStatic("DetermineWarnings", new[] { typeof(Dictionary<string, string>), typeof(SecurityForReceivedMail) }, new object[] { analysisResults, setting });
+            return string.Join(",", warnings.Cast<object>().Select(x => x.ToString()));
+        }
+
+        private static string InvokeDetermineExclusion(Dictionary<string, string> analysisResults, string senderAddress, ICollection<string> exceptionAddresses)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
+            return privateType.InvokeStatic("DetermineExclusion", new[] { typeof(Dictionary<string, string>), typeof(string), typeof(ICollection<string>) }, new object[] { analysisResults, senderAddress, exceptionAddresses }).ToString();
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("PASS", "PASS", "NONE", "NONE", "PASS", "")]
+        [DataRow("PASS", "PASS", "NONE", "NONE", "BESTGUESSPASS", "")]
+        [DataRow("PASS", "PASS", "NONE", "NONE", "FAIL", "SpoofingRisk")]
+        [DataRow("PASS", "PASS", "NONE", "NONE", "NONE", "")]
+        [DataRow("PASS", "FAIL", "PASS", "FAIL", "NONE", "SpoofingRisk")]
+        [DataRow("NONE", "NONE", "NONE", "NONE", "NONE", "SpoofingRisk")]
+        [DataRow("FAIL", "FAIL", "PASS", "PASS", "TEMPERROR", "")]
+        [DataRow("FAIL", "FAIL", "FAIL", "FAIL", "PERMERROR", "SpoofingRisk")]
+        public void 判定_なりすまし警告は受信サーバーのDMARC判定を優先し判定が無い場合だけ独自判定する(string spf, string spfAlignment, string dkim, string dkimAlignment, string dmarc, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true };
+
+            var result = InvokeDetermineWarnings(AnalysisResults(spf, spfAlignment, dkim, dkimAlignment, dmarc), setting);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("PASS", "")]
+        [DataRow("BESTGUESSPASS", "SpoofingRisk")]
+        [DataRow("NONE", "SpoofingRisk")]
+        [DataRow("FAIL", "SpoofingRisk")]
+        public void 判定_DMARC未導入でも警告する設定ではDMARCがPASS以外なら警告する(string dmarc, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenDmarcNotImplemented = true };
+
+            var result = InvokeDetermineWarnings(AnalysisResults("PASS", "PASS", "PASS", "PASS", dmarc), setting);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("PASS", false)]
+        [DataRow("BESTGUESSPASS", false)]
+        [DataRow("PASS", true)]
+        public void 判定_Fromを解析できない場合は受信サーバーのDMARC判定にかかわらずなりすまし警告する(string dmarc, bool isShowWarningWhenDmarcNotImplemented)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenDmarcNotImplemented = isShowWarningWhenDmarcNotImplemented };
+
+            var result = InvokeDetermineWarnings(AnalysisResults("PASS", "PASS", "PASS", "PASS", dmarc, fromAddress: "NONE"), setting);
+
+            Assert.AreEqual("SpoofingRisk", result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 判定_Fromが複数あるメールは受信サーバーのDMARCがpassでもなりすまし警告する()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=bank.example; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>",
+                "From: <attacker@evil.example>");
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true };
+
+            var result = InvokeDetermineWarnings(InvokeValidateEmailHeader(header), setting);
+
+            Assert.AreEqual("SpoofingRisk", result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("PASS", "PASS", "")]
+        [DataRow("SOFTFAIL", "PASS", "SpfFail")]
+        [DataRow("NEUTRAL", "PASS", "SpfFail")]
+        [DataRow("NONE", "PASS", "SpfFail")]
+        [DataRow("PASS", "FAIL", "DkimFail")]
+        [DataRow("PASS", "NONE", "")]
+        [DataRow("FAIL", "FAIL", "SpfFail,DkimFail")]
+        public void 判定_SPFとDKIMの単独の警告(string spf, string dkim, string expected)
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpfFails = true, IsShowWarningWhenDkimFails = true };
+
+            var result = InvokeDetermineWarnings(AnalysisResults(spf, "PASS", dkim, "PASS", "NONE"), setting);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 判定_なりすまし警告が有効な場合はSPFとDKIMの単独の警告を行わない()
+        {
+            var setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true, IsShowWarningWhenSpfFails = true, IsShowWarningWhenDkimFails = true };
+
+            var result = InvokeDetermineWarnings(AnalysisResults("FAIL", "FAIL", "FAIL", "FAIL", "PASS"), setting);
+
+            Assert.AreEqual("", result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 判定_警告の種類が無効なら警告しない()
+        {
+            var result = InvokeDetermineWarnings(AnalysisResults("FAIL", "FAIL", "FAIL", "FAIL", "FAIL"), new SecurityForReceivedMail());
+
+            Assert.AreEqual("", result);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("User@Sender.Example", "user@sender.example", "ExceptionAddress")]
+        [DataRow(null, "user@sender.example", "ExceptionAddress")]
+        [DataRow(null, "other@sender.example", "None")]
+        [DataRow("other@sender.example", "NONE", "None")]
+        public void 判定_例外アドレスは送信者とFromのどちらでも大文字小文字を区別せず判定する(string senderAddress, string fromAddress, string expected)
+        {
+            var exceptionAddresses = new HashSet<string> { "user@sender.example", "none" };
+
+            var result = InvokeDetermineExclusion(AnalysisResults("PASS", "PASS", "PASS", "PASS", "PASS", fromAddress: fromAddress), senderAddress, exceptionAddresses);
+
+            Assert.AreEqual(expected, result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void 判定_認証結果が無く内部と判定したメールは対象外にする()
+        {
+            var result = InvokeDetermineExclusion(AnalysisResults("NONE", "NONE", "NONE", "NONE", "NONE", internalMail: "TRUE"), null, new HashSet<string>());
+
+            Assert.AreEqual("InternalMail", result);
         }
 
         [TestMethod, TestCategory("MailHeaderHandler")]

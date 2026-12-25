@@ -1,4 +1,5 @@
-﻿using System;
+﻿using OutlookOkan.Types;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -11,6 +12,26 @@ namespace OutlookOkan.Handlers
     /// </summary>
     internal static class MailHeaderHandler
     {
+        /// <summary>
+        /// ヘッダ解析の警告の種類
+        /// </summary>
+        internal enum Warning
+        {
+            SpoofingRisk,
+            SpfFail,
+            DkimFail
+        }
+
+        /// <summary>
+        /// ヘッダ解析の警告の対象外となる理由
+        /// </summary>
+        internal enum Exclusion
+        {
+            None,
+            ExceptionAddress,
+            InternalMail
+        }
+
         private static readonly Regex MethodResultRegex = new Regex(@"^\s*(?<method>[A-Za-z0-9_-]+)(?:\s*/\s*1(?!\d))?\s*=\s*(?<result>[A-Za-z0-9_-]+)", RegexOptions.Compiled);
         private static readonly Regex SpfIpRegex = new Regex(@"(?:sender IP is|designates?|use of)\s+(?<ip>\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]*:[0-9A-Fa-f:.]+)(?![\w.:@-])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ReceivedSpfResultRegex = new Regex(@"^\s*(?<result>pass|fail|softfail|neutral|none|temperror|permerror)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -139,6 +160,100 @@ namespace OutlookOkan.Handlers
             }
 
             return results;
+        }
+
+        /// <summary>
+        /// 解析結果から、ヘッダ解析の警告の対象外か否かを判定する。(自動の警告と手動のヘッダ検証で共通)
+        /// </summary>
+        /// <param name="analysisResults">ValidateEmailHeader の解析結果</param>
+        /// <param name="senderAddress">Outlook から取得した送信者のアドレス(取得できない場合は null)</param>
+        /// <param name="exceptionAddresses">ヘッダ解析の例外アドレス(小文字)</param>
+        /// <returns>対象外となる理由</returns>
+        internal static Exclusion DetermineExclusion(Dictionary<string, string> analysisResults, string senderAddress, ICollection<string> exceptionAddresses)
+        {
+            //例外アドレス(なりすまし判定の対象外)からの受信メールは警告しない。
+            //送信者SMTPが取得できなかった場合の保険として、ヘッダ上のFromアドレスでも例外判定する。
+            if (IsExceptionAddress(senderAddress, exceptionAddresses) || (analysisResults["From Address"] != "NONE" && IsExceptionAddress(analysisResults["From Address"], exceptionAddresses)))
+            {
+                return Exclusion.ExceptionAddress;
+            }
+
+            //内部から内部へのメールの場合、警告は行わない。
+            if (analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && analysisResults["Internal"] == "TRUE")
+            {
+                return Exclusion.InternalMail;
+            }
+
+            return Exclusion.None;
+        }
+
+        /// <summary>
+        /// 解析結果と設定から、表示する警告を判定する。(自動の警告と手動のヘッダ検証で共通)
+        /// </summary>
+        /// <param name="analysisResults">ValidateEmailHeader の解析結果</param>
+        /// <param name="setting">受信メールのセキュリティ設定</param>
+        /// <returns>表示する警告</returns>
+        internal static List<Warning> DetermineWarnings(Dictionary<string, string> analysisResults, SecurityForReceivedMail setting)
+        {
+            var warnings = new List<Warning>();
+
+            //「なりすまし(送信元偽装)の危険性がある場合に警告する。」機能が有効な場合、SPFやDKIM単独の確認は行わない。
+            if (setting.IsShowWarningWhenSpoofingRisk)
+            {
+                // From を解析できない場合は、受信サーバーの DMARC の判定にかかわらず警告する。(DMARC が検証した From と、表示される From が異なるおそれがある)
+                var isFromUnparsable = analysisResults["From Domain"] == "NONE";
+
+                if (setting.IsShowWarningWhenDmarcNotImplemented)
+                {
+                    //DMARCがPASSでない場合、常に警告
+                    if (isFromUnparsable || analysisResults["DMARC"] != "PASS") warnings.Add(Warning.SpoofingRisk);
+                }
+                else if (isFromUnparsable || IsSpoofingRisk(analysisResults))
+                {
+                    warnings.Add(Warning.SpoofingRisk);
+                }
+
+                return warnings;
+            }
+
+            //SPFレコードの検証に失敗した場合に警告を表示する。
+            if (setting.IsShowWarningWhenSpfFails && analysisResults["SPF"] != "PASS")
+            {
+                warnings.Add(Warning.SpfFail);
+            }
+
+            //DKIMレコードの検証に失敗した場合に警告を表示する。
+            if (setting.IsShowWarningWhenDkimFails && analysisResults["DKIM"] == "FAIL")
+            {
+                warnings.Add(Warning.DkimFail);
+            }
+
+            return warnings;
+        }
+
+        /// <summary>
+        /// なりすましの危険性を判定する。
+        /// 受信サーバーの DMARC の判定(pass / fail)があればそれに従い、判定が無い(送信元が DMARC を導入していない、または一時的・恒久的なエラー)場合だけ独自判定する。
+        /// </summary>
+        private static bool IsSpoofingRisk(Dictionary<string, string> analysisResults)
+        {
+            switch (analysisResults["DMARC"])
+            {
+                case "PASS":
+                case "BESTGUESSPASS":
+                    return false;
+                case "NONE":
+                case "TEMPERROR":
+                case "PERMERROR":
+                    return DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"]) == "FAIL";
+                default:
+                    return true;
+            }
+        }
+
+        private static bool IsExceptionAddress(string address, ICollection<string> exceptionAddresses)
+        {
+            return !string.IsNullOrWhiteSpace(address) && exceptionAddresses.Contains(address.Trim().ToLowerInvariant());
         }
 
         /// <summary>

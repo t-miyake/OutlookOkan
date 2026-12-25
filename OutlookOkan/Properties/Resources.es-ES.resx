@@ -867,6 +867,21 @@ Si no hay ningún destinatario que corresponda a las palabras clave en el cuerpo
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>Dirección de excepción del análisis de encabezado</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>No se pudo obtener el encabezado de este correo, por lo que no se puede verificar.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>El remitente está registrado como dirección de excepción del análisis de encabezado, por lo que este correo no está sujeto a advertencias.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>Este correo se ha determinado como interno, por lo que no está sujeto a advertencias.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>No se encontraron problemas que requieran una advertencia.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>Se produjo un error al verificar el encabezado.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Dirección de correo electrónico</value>
   </data>

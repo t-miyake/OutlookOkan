@@ -864,6 +864,21 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>हेडर विश्लेषण अपवाद पता</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>इस ईमेल का हेडर प्राप्त नहीं किया जा सका, इसलिए इसे सत्यापित नहीं किया जा सकता।</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>प्रेषक हेडर विश्लेषण अपवाद पते के रूप में पंजीकृत है, इसलिए इस ईमेल पर चेतावनी लागू नहीं होती।</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>इस ईमेल को आंतरिक माना गया है, इसलिए इस पर चेतावनी लागू नहीं होती।</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>चेतावनी देने योग्य कोई समस्या नहीं मिली।</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>हेडर सत्यापित करते समय एक त्रुटि हुई।</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ईमेल पता</value>
   </data>

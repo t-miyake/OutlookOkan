@@ -861,6 +861,21 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>ヘッダ解析の例外アドレス</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>このメールはヘッダを取得できないため、ヘッダ検証を行えません。</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>送信者がヘッダ解析の例外アドレスに登録されているため、警告の対象外です。</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>内部メールと判定したため、警告の対象外です。</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>警告の対象となる問題は見つかりませんでした。</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>ヘッダ検証中にエラーが発生しました。</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>メールアドレス</value>
   </data>

@@ -868,6 +868,21 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>Адрес-исключение анализа заголовков</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>Не удалось получить заголовок этого письма, поэтому проверка невозможна.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>Отправитель зарегистрирован как адрес-исключение анализа заголовков, поэтому предупреждение для этого письма не показывается.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>Письмо определено как внутреннее, поэтому предупреждение не показывается.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>Проблем, требующих предупреждения, не обнаружено.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>При проверке заголовка произошла ошибка.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Адрес электронной почты</value>
   </data>
