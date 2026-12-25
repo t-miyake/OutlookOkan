@@ -2139,6 +2139,40 @@ namespace OutlookOkanTest
             Assert.IsTrue(result.BccAddresses[0].IsExternal);
         }
 
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetRecipient")]
+        [DataRow("taro@Example.com", "@example.com", false)]
+        [DataRow("taro@example.com", "@Example.com", false)]
+        [DataRow("taro@example.com", "@example.com", false)]
+        [DataRow("taro@Example.net", "@example.com", true)]
+        [DataRow("taro@Example.com.example", "@example.com", true)]
+        [DataRow("taro@MAIL.example", "@mail.example", false)]
+        [DataRow("taro@æ.example", "@ae.example", true)]
+        public void 宛先を表示リストに格納_内部ドメインの大文字と小文字を区別しない(string mailAddress, string internalDomain, bool isExternal)
+        {
+            var internalDomainList = new List<InternalDomain> { new InternalDomain { Domain = internalDomain } };
+            var displayNameAndRecipient = new DisplayNameAndRecipient
+            {
+                To = { [mailAddress] = mailAddress },
+                Cc = { [mailAddress] = mailAddress },
+                Bcc = { [mailAddress] = mailAddress }
+            };
+
+            var generateCheckList = new GenerateCheckList();
+            var privateObject = new PrivateObject(generateCheckList);
+            foreach (var cultureName in new[] { "ja-JP", "tr-TR" })
+            {
+                RunWithCulture(cultureName, () =>
+                {
+                    var args = new object[] { new CheckList(), displayNameAndRecipient, new List<AlertAddress>(), internalDomainList };
+                    var result = (CheckList)privateObject.Invoke("GetRecipient", args);
+
+                    Assert.AreEqual(isExternal, result.ToAddresses[0].IsExternal, cultureName);
+                    Assert.AreEqual(isExternal, result.CcAddresses[0].IsExternal, cultureName);
+                    Assert.AreEqual(isExternal, result.BccAddresses[0].IsExternal, cultureName);
+                });
+            }
+        }
+
         #endregion
 
         #region CheckMailBodyAndRecipient
@@ -2487,6 +2521,55 @@ namespace OutlookOkanTest
             Assert.AreEqual(result, 3);
         }
 
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("CountRecipientExternalDomains")]
+        [DataRow(true, "@example.co.jp", "@example.com")]
+        [DataRow(false, "@example.co.jp", "@example.com")]
+        [DataRow(false, "@Example.co.jp", "@example.co.jp", "@EXAMPLE.com")]
+        [DataRow(false, "@example.co.jp", "@example.com", "@Example.com")]
+        [DataRow(false, "@example.co.jp", "@example.com", "example.com")]
+        public void 宛先の外部ドメイン数取得_大文字と小文字を区別しない(bool isToAndCcOnly, string senderDomain, params string[] internalDomains)
+        {
+            var internalDomainList = internalDomains.Select(x => new InternalDomain { Domain = x }).ToList();
+
+            var testDisplayNameAndRecipient = new DisplayNameAndRecipient();
+            foreach (var mailAddress in new[] { "a@example.co.jp", "b@EXAMPLE.co.jp", "a@example.com", "b@Example.com", "a@example.net", "b@Example.net" })
+            {
+                testDisplayNameAndRecipient.All[mailAddress] = mailAddress;
+                testDisplayNameAndRecipient.To[mailAddress] = mailAddress;
+            }
+
+            var generateCheckList = new GenerateCheckList();
+            var privateObject = new PrivateObject(generateCheckList);
+            var args = new object[] { testDisplayNameAndRecipient, senderDomain, internalDomainList, isToAndCcOnly };
+            var result = (int)privateObject.Invoke("CountRecipientExternalDomains", args);
+
+            Assert.AreEqual(1, result);
+        }
+
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("CountRecipientExternalDomains")]
+        [DataRow("ja-JP")]
+        [DataRow("tr-TR")]
+        public void 宛先の外部ドメイン数取得_宛先の社内と社外の判定と一致する(string cultureName)
+        {
+            RunWithCulture(cultureName, () =>
+            {
+                var internalDomainList = new List<InternalDomain> { new InternalDomain { Domain = "@mail.example" }, new InternalDomain { Domain = "@ae.example" } };
+                var displayNameAndRecipient = new DisplayNameAndRecipient();
+                foreach (var mailAddress in new[] { "a@mail.example", "b@MAIL.example", "c@æ.example" })
+                {
+                    displayNameAndRecipient.All[mailAddress] = mailAddress;
+                    displayNameAndRecipient.To[mailAddress] = mailAddress;
+                }
+
+                var privateObject = new PrivateObject(new GenerateCheckList());
+                var count = (int)privateObject.Invoke("CountRecipientExternalDomains", new object[] { displayNameAndRecipient, "@example.co.jp", internalDomainList, false });
+                var checkList = (CheckList)privateObject.Invoke("GetRecipient", new object[] { new CheckList(), displayNameAndRecipient, new List<AlertAddress>(), internalDomainList });
+
+                Assert.AreEqual(1, count);
+                Assert.AreEqual(1, checkList.ToAddresses.Count(x => x.IsExternal));
+            });
+        }
+
         #endregion
 
         #region CalcDeferredMinutes
@@ -2798,10 +2881,26 @@ namespace OutlookOkanTest
 
         #region AddAlertOrProhibitsSendingMailIfIfRecipientsIsNotRegistered
 
-        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("AddAlertOrProhibitsSendingMailIfIfRecipientsIsNotRegistered")]
-        public void AddAlertOrProhibitsSendingMailIfIfRecipientsIsNotRegistered()
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("AddAlertOrProhibitsSendingMailIfIfRecipientsIsNotRegistered")]
+        [DataRow("@Example.com", false)]
+        [DataRow("@example.net", true)]
+        public void 連絡先未登録の宛先の送信禁止_内部ドメインの大文字と小文字を区別しない(string domain, bool isCanNotSendMail)
         {
-            //TODO
+            var internalDomainList = new List<InternalDomain> { new InternalDomain { Domain = "@example.com" } };
+
+            foreach (var displayNameAndRecipient in new[]
+            {
+                new DisplayNameAndRecipient { To = { ["a" + domain] = "a" + domain } },
+                new DisplayNameAndRecipient { Cc = { ["a" + domain] = "a" + domain } },
+                new DisplayNameAndRecipient { Bcc = { ["a" + domain] = "a" + domain } }
+            })
+            {
+                var privateObject = new PrivateObject(new GenerateCheckList());
+                var args = new object[] { new CheckList(), displayNameAndRecipient, new List<string>(), internalDomainList, false, true };
+                var result = (CheckList)privateObject.Invoke("AddAlertOrProhibitsSendingMailIfIfRecipientsIsNotRegistered", args);
+
+                Assert.AreEqual(isCanNotSendMail, result.IsCanNotSendMail);
+            }
         }
 
         #endregion

@@ -366,7 +366,7 @@ namespace OutlookOkan.Models
         /// <returns>内部ドメインを除く宛先のドメイン数</returns>
         private int CountRecipientExternalDomains(DisplayNameAndRecipient displayNameAndRecipient, string senderDomain, IEnumerable<InternalDomain> internalDomain, bool isToAndCcOnly)
         {
-            var domainList = new HashSet<string>();
+            var domainList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             if (isToAndCcOnly)
             {
@@ -388,20 +388,7 @@ namespace OutlookOkan.Models
                 }
             }
 
-            var externalDomainsCount = domainList.Count;
-
-            foreach (var _ in internalDomain.Where(internalDomainSetting => domainList.Any(domain => domain.EndsWith(internalDomainSetting.Domain)) && !senderDomain.EndsWith(internalDomainSetting.Domain)))
-            {
-                externalDomainsCount--;
-            }
-
-            //外部ドメインの数のため、送信者のドメインが含まれていた場合それをマイナスする。
-            if (domainList.Contains(senderDomain))
-            {
-                return externalDomainsCount - 1;
-            }
-
-            return externalDomainsCount;
+            return domainList.Count(domain => !domain.Equals(senderDomain, StringComparison.OrdinalIgnoreCase) && !internalDomain.Any(internalDomainSetting => domain.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)));
         }
 
         /// <summary>
@@ -1513,7 +1500,7 @@ namespace OutlookOkan.Models
             foreach (var to in displayNameAndRecipient.To)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => to.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => to.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -1562,7 +1549,7 @@ namespace OutlookOkan.Models
             foreach (var cc in displayNameAndRecipient.Cc)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => cc.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => cc.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -1611,7 +1598,7 @@ namespace OutlookOkan.Models
             foreach (var bcc in displayNameAndRecipient.Bcc)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => bcc.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => bcc.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -2079,7 +2066,7 @@ namespace OutlookOkan.Models
             foreach (var to in displayNameAndRecipient.To.Where(to => !selectedContactsList.Contains(to.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => to.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => to.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {
@@ -2094,7 +2081,7 @@ namespace OutlookOkan.Models
             foreach (var cc in displayNameAndRecipient.Cc.Where(cc => !selectedContactsList.Contains(cc.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => cc.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => cc.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {
@@ -2109,7 +2096,7 @@ namespace OutlookOkan.Models
             foreach (var bcc in displayNameAndRecipient.Bcc.Where(bcc => !selectedContactsList.Contains(bcc.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => bcc.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => bcc.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {
