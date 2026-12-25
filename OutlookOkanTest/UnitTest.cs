@@ -4,9 +4,13 @@ using OutlookOkan.Properties;
 using OutlookOkan.Types;
 using OutlookOkanTest.Types;
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading;
 using OutlookOkan.Handlers;
 using Outlook = Microsoft.Office.Interop.Outlook;
 
@@ -2876,6 +2880,194 @@ namespace OutlookOkanTest
             var result = (bool)privateObject.Invoke("CheckZipIsEncryptedAndGetIncludeExtensions", zipFile);
 
             Assert.IsFalse(result);
+        }
+
+        #endregion
+
+        #region CsvFileHandler
+
+        private static void RunWithCulture(string cultureName, Action action)
+        {
+            var currentCulture = Thread.CurrentThread.CurrentCulture;
+            Thread.CurrentThread.CurrentCulture = new CultureInfo(cultureName, false);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = currentCulture;
+            }
+        }
+
+        private static void RunWithTempDirectory(Action<string> action)
+        {
+            var directoryPath = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            _ = Directory.CreateDirectory(directoryPath);
+            try
+            {
+                action(directoryPath);
+            }
+            finally
+            {
+                Directory.Delete(directoryPath, true);
+            }
+        }
+
+        private static List<string> InvokeReadCsv(Type recordType, string filePath)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.CsvFileHandler");
+            var classMapType = recordType.Assembly.GetType(recordType.FullName + "Map");
+            var records = (IEnumerable)privateType.InvokeStatic("ReadCsv", new[] { typeof(Type), typeof(string) }, new object[] { classMapType, filePath }, new[] { recordType });
+            return records.Cast<object>().Select(ToText).ToList();
+        }
+
+        private static string ToText(object record)
+        {
+            return string.Join("|", record.GetType().GetProperties().Select(x => x.GetValue(record)));
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", "ja-JP")]
+        [DataRow("ja-JP", "de-DE")]
+        [DataRow("de-DE", "ja-JP")]
+        [DataRow("de-DE", "de-DE")]
+        public void CSVの読み書き_保存した時と地域の設定が違っても全ての設定を読み込む(string cultureOnSave, string cultureOnLoad)
+        {
+            var recordTypes = typeof(GeneralSetting).Assembly.GetTypes().Where(x => x.Namespace == "OutlookOkan.Types" && x.Assembly.GetType(x.FullName + "Map") != null).ToList();
+            Assert.IsTrue(recordTypes.Contains(typeof(GeneralSetting)));
+
+            var texts = new[] { "a;b;c;d", "a,b,c,d", "1行目\r\n\"2行目\"; a, b", "example.com" };
+
+            RunWithTempDirectory(directoryPath =>
+            {
+                foreach (var recordType in recordTypes)
+                {
+                    foreach (var text in texts)
+                    {
+                        var records = new List<object> { Activator.CreateInstance(recordType), Activator.CreateInstance(recordType) };
+                        var number = 0;
+                        foreach (var record in records)
+                        {
+                            foreach (var property in recordType.GetProperties())
+                            {
+                                number++;
+                                if (property.PropertyType == typeof(string)) property.SetValue(record, text + number);
+                                if (property.PropertyType == typeof(bool)) property.SetValue(record, number % 3 == 0);
+                                if (property.PropertyType == typeof(int)) property.SetValue(record, number);
+                            }
+                        }
+
+                        var fileName = recordType.Name + ".csv";
+                        var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.CsvFileHandler");
+                        var classMapType = recordType.Assembly.GetType(recordType.FullName + "Map");
+                        RunWithCulture(cultureOnSave, () => privateType.InvokeStatic("CreateOrReplaceCsv", classMapType, fileName, records, directoryPath));
+
+                        List<string> result = null;
+                        RunWithCulture(cultureOnLoad, () => result = InvokeReadCsv(recordType, Path.Combine(directoryPath, fileName)));
+
+                        CollectionAssert.AreEqual(records.Select(ToText).ToList(), result, recordType.Name + ": " + text);
+                    }
+                }
+            });
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", typeof(AlertAddress), "@example.com,Yes,a; b; c; d\r\n@example.net,No,\r\n", "@example.com|True|a; b; c; d", "@example.net|False|")]
+        [DataRow("de-DE", typeof(AlertAddress), "@example.com,Yes,\"a, b\"\r\n@example.net,No,\r\n", "@example.com|True|a, b", "@example.net|False|")]
+        [DataRow("ja-JP", typeof(AlertAddress), "@example.com;Yes;\"a; b\"\r\n@example.net;No;\r\n", "@example.com|True|a; b", "@example.net|False|")]
+        [DataRow("de-DE", typeof(AlertAddress), "@example.com;Yes;a, b, c, d\r\n@example.net;No;\r\n", "@example.com|True|a, b, c, d", "@example.net|False|")]
+        [DataRow("ja-JP", typeof(AlertAddress), "@example.com;Yes;a, b\r\n@example.net;No;\r\n", "@example.com|True|a, b", "@example.net|False|")]
+        [DataRow("de-DE", typeof(AlertAddress), "@example.com,Yes,a; b\r\n@example.net,No,\r\n", "@example.com|True|a; b", "@example.net|False|")]
+        [DataRow("ja-JP", typeof(AlertAddress), "\n@example.com;Yes;a\n@example.net;No;b", "@example.com|True|a", "@example.net|False|b")]
+        [DataRow("ja-JP", typeof(AlertAddress), "a;b\r\n@example.net,Yes,c;d\r\n", "a;b|False|", "@example.net|True|c;d")]
+        [DataRow("de-DE", typeof(AlertAddress), "a,b\r\n@example.net;Yes;c,d\r\n", "a,b|False|", "@example.net|True|c,d")]
+        [DataRow("ja-JP", typeof(Whitelist), "@example.com\r\n@example.net\r\n", "@example.com|False", "@example.net|False")]
+        [DataRow("ja-JP", typeof(AutoDeleteRecipient), "Yamada; Taro\r\n@example.net\r\n", "Yamada; Taro", "@example.net")]
+        [DataRow("de-DE", typeof(AutoDeleteRecipient), "Yamada, Taro\r\n@example.net\r\n", "Yamada, Taro", "@example.net")]
+        public void CSVの読み込み_以前のバージョンで保存した設定を読み込む(string cultureName, Type recordType, string csv, string expected1, string expected2)
+        {
+            RunWithTempDirectory(directoryPath =>
+            {
+                var filePath = Path.Combine(directoryPath, "test.csv");
+                File.WriteAllText(filePath, csv, Encoding.UTF8);
+
+                List<string> result = null;
+                RunWithCulture(cultureName, () => result = InvokeReadCsv(recordType, filePath));
+
+                CollectionAssert.AreEqual(new List<string> { expected1, expected2 }, result);
+            });
+        }
+
+        [TestMethod, TestCategory("CsvFileHandler")]
+        public void CSVの読み込み_以前のバージョンで保存した拡張子の一覧を読み込む()
+        {
+            var record = new AttachmentsSetting { IsProhibitedWhenEncryptedZipIsAttached = true };
+            var extensions = record.TargetAttachmentFileExtensionOfOpen;
+
+            RunWithTempDirectory(directoryPath =>
+            {
+                var filePath = Path.Combine(directoryPath, "test.csv");
+                var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.CsvFileHandler");
+                var classMapType = typeof(AttachmentsSetting).Assembly.GetType(typeof(AttachmentsSetting).FullName + "Map");
+                RunWithCulture("de-DE", () => privateType.InvokeStatic("CreateOrReplaceCsv", classMapType, "test.csv", new List<object> { record }, directoryPath));
+
+                //以前のバージョンでは、区切り文字が「;」の場合に「,」を含む値が引用符で囲まれない。
+                var csv = File.ReadAllText(filePath).Replace("\"" + extensions + "\"", extensions);
+                StringAssert.Contains(csv, ";" + extensions + ";");
+                File.WriteAllText(filePath, csv, Encoding.UTF8);
+
+                List<string> result = null;
+                RunWithCulture("ja-JP", () => result = InvokeReadCsv(typeof(AttachmentsSetting), filePath));
+
+                CollectionAssert.AreEqual(new List<string> { ToText(record) }, result);
+            });
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", "@example.com,不正な値,a;b\r\n")]
+        [DataRow("ja-JP", "@example.com;不正な値;a, b\r\n")]
+        [DataRow("de-DE", "@example.com;不正な値;a,b\r\n")]
+        public void CSVの読み込み_不正な値がある場合は例外になる(string cultureName, string csv)
+        {
+            RunWithTempDirectory(directoryPath =>
+            {
+                var filePath = Path.Combine(directoryPath, "test.csv");
+                File.WriteAllText(filePath, csv, Encoding.UTF8);
+
+                var exceptionName = "";
+                try
+                {
+                    RunWithCulture(cultureName, () => _ = InvokeReadCsv(typeof(AlertAddress), filePath));
+                }
+                catch (Exception exception)
+                {
+                    exceptionName = exception.GetType().Name;
+                }
+
+                Assert.AreEqual("TypeConverterException", exceptionName);
+            });
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", "a;{0},Yes,b\r\n", "a;{0}|True|b")]
+        [DataRow("de-DE", "a,{0};Yes;b\r\n", "a,{0}|True|b")]
+        [DataRow("ja-JP", "@example.com;Yes;\"a,\r\n;{0}\"\r\n", "@example.com|True|a,\r\n;{0}")]
+        [DataRow("de-DE", "@example.com,Yes,\"a,\r\n;{0}\"\r\n", "@example.com|True|a,\r\n;{0}")]
+        public void CSVの読み込み_1行目の値が長くても区切り文字を間違えない(string cultureName, string csv, string expected)
+        {
+            var longText = new string('あ', 10000);
+
+            RunWithTempDirectory(directoryPath =>
+            {
+                var filePath = Path.Combine(directoryPath, "test.csv");
+                File.WriteAllText(filePath, string.Format(csv, longText), Encoding.UTF8);
+
+                List<string> result = null;
+                RunWithCulture(cultureName, () => result = InvokeReadCsv(typeof(AlertAddress), filePath));
+
+                CollectionAssert.AreEqual(new List<string> { string.Format(expected, longText) }, result);
+            });
         }
 
         #endregion
