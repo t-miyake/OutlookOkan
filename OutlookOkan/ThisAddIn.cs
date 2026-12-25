@@ -123,6 +123,10 @@ namespace OutlookOkan
             var selection = currentExplorer.Selection;
             if (selection is null || selection.Count != 1) return;
             if (!(selection[1] is Outlook.MailItem selectedMail)) return;
+
+            //送信待ちのメールは、プロパティを読み取ると送信が取り消されることがあるため、何もしない。
+            if (selectedMail.Submitted) return;
+
             if (_currentMailItemEntryId == selectedMail.EntryID) return;
 
             if (_currentMailItem != null)

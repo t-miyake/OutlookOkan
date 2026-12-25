@@ -51,6 +51,13 @@ namespace OutlookOkan
                 var selection = Globals.ThisAddIn.Application.ActiveExplorer().Selection;
                 if (selection.Count == 0 || !(selection[1] is Outlook.MailItem mailItem)) return;
 
+                //送信待ちのメールは、プロパティを読み取ると送信が取り消されることがあるため、検証しない。
+                if (mailItem.Submitted)
+                {
+                    _ = MessageBox.Show(Properties.Resources.MailHeaderNotAvailable, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
                 Globals.ThisAddIn.AnalyzeMailHeader(mailItem, true);
             }
             catch (Exception e)
