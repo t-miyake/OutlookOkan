@@ -328,7 +328,7 @@
     <value>Si marca esta casilla, no podrá enviar un correo electrónico al destinatario ni incluir la palabra clave.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>Ejemplo de configuración.</value>
+    <value>Ejemplos/Notas</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Ajustes</value>

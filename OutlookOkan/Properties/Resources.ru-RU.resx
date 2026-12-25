@@ -328,7 +328,7 @@
     <value>Если вы установите этот флажок, вы не сможете отправить письмо получателю или включить ключевое слово.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>Пример настроек.</value>
+    <value>Примеры/Примечания</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Настройки</value>

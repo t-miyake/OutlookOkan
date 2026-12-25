@@ -326,7 +326,7 @@
     <value>หากคุณเลือกช่องนี้ คุณจะไม่สามารถส่งอีเมลถึงผู้รับหรือใส่คำหลักได้</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>ตัวอย่างการตั้งค่า</value>
+    <value>ตัวอย่างการตั้งค่า/หมายเหตุ</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>การตั้งค่า</value>

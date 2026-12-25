@@ -326,7 +326,7 @@
     <value>이 확인란을 선택하면 수신자에게 이메일을 보내거나 키워드를 포함할 수 없습니다.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>설정의 예</value>
+    <value>설정의 예/비고</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>설정</value>

@@ -326,7 +326,7 @@
     <value>If you check this box, you can't send an email to the recipient or include the keyword.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>Example of settings.</value>
+    <value>Examples/Notes</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>

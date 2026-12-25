@@ -2034,7 +2034,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Example of settings..
+        ///   Looks up a localized string similar to Examples/Notes.
         /// </summary>
         public static string SettingExample {
             get {

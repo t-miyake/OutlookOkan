@@ -326,7 +326,7 @@
     <value>チェックを入れると送信を禁止できます。</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>設定例</value>
+    <value>設定例/備考</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>

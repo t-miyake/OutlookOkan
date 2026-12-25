@@ -328,7 +328,7 @@
     <value>Wenn Sie dieses Kontrollkästchen aktivieren, können Sie weder eine E-Mail an den Empfänger senden noch das Schlüsselwort angeben.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>Beispiel für Einstellungen.</value>
+    <value>Beispiele/Hinweise</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Einstellungen</value>

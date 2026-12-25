@@ -326,7 +326,7 @@
     <value>如果你勾選了這個框，你就不能向收件人發送電子郵件，也不能包括關鍵詞。</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>設置的例子</value>
+    <value>設置的例子/備註</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設置</value>
