@@ -326,7 +326,7 @@
     <value>이 확인란을 선택하면 수신자에게 이메일을 보내거나 키워드를 포함할 수 없습니다.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>설정의 예</value>
+    <value>설정의 예/비고</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>설정</value>
@@ -362,7 +362,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>Version 2.8.3.1.1</value>
+    <value>Version 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>이 프로그램에 대해</value>
@@ -532,7 +532,7 @@
     <value>도메인: @noraneko.co.jp
 내부(회사) 도메인으로 취급할 도메인을 등록합니다.
 
-보낸 사람의 이메일 주소 도메인은 항상 내부 도메인으로 취급됩니다.</value>
+메일을 보낼 때는 보낸 사람의 이메일 주소 도메인이 항상 내부 도메인으로 취급됩니다.</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>제외 설정</value>
@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>첨부 파일이 있는 이메일이 전송되지 않도록 하거나 파일을 링크로 첨부할 것을 권장하는 경고를 표시할 수 있습니다.
 
-암호화된 ZIP 파일(암호가 있는 ZIP 파일)이 첨부될 때 경고를 표시하거나 이메일 전송을 금지할 수도 있습니다.</value>
+암호화된 ZIP 파일(암호가 있는 ZIP 파일)이 첨부될 때 경고를 표시하거나 이메일 전송을 금지할 수도 있습니다.
+
+외부 수신자가 포함된 경우에만 첨부 파일이 있는 이메일 전송을 금지할 수도 있습니다. 받는 사람, 참조, 숨은 참조 중 하나라도 확인 화면에서 외부로 판정되는 수신자가 있으면 전송이 금지됩니다. 허용 목록에 등록한 외부 수신자도 대상입니다.
+
+서명의 로고 등 HTML 메일에 포함된 이미지도 첨부 파일로 판정합니다. 제외하려면 "HTML 메일에 포함된 파일은 첨부 파일로 처리되지 않습니다."를 켜십시오.
+
+메일 그룹에 외부 구성원이 있어도 기본적으로는 감지할 수 없습니다. 감지하려면 "Exchange 메일 그룹의 구성원을 표시합니다."를 켜십시오. 단, 메일 그룹 안에 있는 다른 메일 그룹의 구성원은 이 설정을 켜도 감지할 수 없습니다.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>외부 수신자</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>파일이 첨부된 상태에서는 전송이 금지됩니다.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>외부 수신자가 포함된 경우 첨부 파일이 있는 이메일 전송이 금지됩니다.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>파일이 첨부된 경우 확인 화면에서 링크로 첨부하는 것을 권장합니다.</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>첨부된 이메일을 보내는 것은 금지되어 있습니다.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>외부 수신자가 포함되어 있으므로 첨부 파일이 있는 이메일 전송이 금지되어 있습니다.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>관련 없는 수신자 및 첨부 파일.</value>
@@ -863,6 +875,48 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>헤더 분석 예외 주소</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>이 메일의 헤더를 가져올 수 없어 헤더를 확인할 수 없습니다.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>발신자가 헤더 분석 예외 주소로 등록되어 있으므로 경고 대상이 아닙니다.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>내부 메일로 판정되었으므로 경고 대상이 아닙니다.</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>수신 서버의 인증 결과가 없어 스푸핑의 위험을 판정할 수 없습니다.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>경고 대상이 되는 문제는 발견되지 않았습니다.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>헤더를 확인하는 중 오류가 발생했습니다.</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>인증 결과 헤더가 하나도 없는 경우에도 경고를 표시합니다. (권장: 사용. 수신 서버가 인증 결과를 추가하지 않아 모든 메일에 경고가 표시되는 경우에는 사용하지 않도록 설정하십시오.)</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>"내부 도메인"에 등록된 도메인에서 온 메일 중 수신 서버의 인증 결과(Authentication-Results 등)가 없는 메일을 경고 대상에서 제외합니다. (수신 서버가 외부에서 온 메일에 항상 인증 결과를 추가하는 경우에만 사용하도록 설정하십시오. 자사 도메인도 등록해야 합니다. Exchange 사서함에는 적용되지 않습니다.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>헤더 분석 신뢰 서버</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>수신 서버가 추가하는 Authentication-Results의 authserv-id(맨 앞의 호스트 이름 등)를 헤더에 적힌 그대로(대소문자 구분) 등록합니다.
+등록하면 헤더 분석에서는 해당 authserv-id의 Authentication-Results만 사용합니다.
+등록하지 않으면 헤더 필드의 순서로 수신 서버의 인증 결과를 판단합니다.
+계정마다 메일을 마지막으로 수신하는 서버의 authserv-id만 등록하십시오.
+메일에 원래 있던 같은 authserv-id의 Authentication-Results를 수신 서버가 삭제하는 경우에만 등록하십시오.
+Exchange 사서함을 제외한 모든 계정에 적용됩니다.
+예) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>공백과 ; ( ) " \ 문자 없이 authserv-id를 입력하세요.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>이메일 주소</value>
   </data>
@@ -988,10 +1042,10 @@ zip 파일에는 매크로가 포함 된 Office 파일이 포함되어 있습니
     <value>이 이메일은 스푸핑(발신자 위조)의 위험이 있습니다.</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>발신자가 DMARC를 구현하지 않은 경우 경고를 표시합니다.</value>
+    <value>발신자가 DMARC를 구현하지 않은 경우 경고를 표시합니다. (권장: 사용 안 함)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>수신된 이메일이 스푸핑(발신자 위조)의 위험이 있는 경우 경고합니다.</value>
+    <value>수신된 이메일이 스푸핑(발신자 위조)의 위험이 있는 경우 경고합니다. (권장: 사용)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>헤더 확인</value>

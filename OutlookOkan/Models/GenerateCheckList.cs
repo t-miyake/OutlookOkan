@@ -22,6 +22,7 @@ namespace OutlookOkan.Models
         private CheckList _checkList = new CheckList();
         private readonly List<Whitelist> _whitelist = new List<Whitelist>();
         private int _failedToGetInformationOfRecipientsMailAddressCounter;
+        private int _externalRecipientCounter;
 
         public bool IsMeetingItem;
         public bool IsTaskRequestItem;
@@ -159,7 +160,7 @@ namespace OutlookOkan.Models
             displayNameAndRecipient = ExternalDomainsChangeToBccIfNeeded(item, displayNameAndRecipient, externalDomainsWarningAndAutoChangeToBccSetting, internalDomainList, CountRecipientExternalDomains(displayNameAndRecipient, _checkList.SenderDomain, internalDomainList, true), _checkList.SenderDomain, _checkList.Sender, forceAutoChangeRecipientsToBccSetting);
 
             _checkList = GetRecipient(_checkList, displayNameAndRecipient, alertAddressList, internalDomainList);
-            _checkList = CheckRecipientsAndAttachments(_checkList, attachmentsSetting.IsAttachmentsProhibited, attachmentsSetting.IsWarningWhenAttachedRealFile, attachmentProhibitedRecipientsList, recipientsAndAttachmentsNameList, attachmentAlertRecipientsList);
+            _checkList = CheckRecipientsAndAttachments(_checkList, attachmentsSetting.IsAttachmentsProhibited, generalSetting.IsAttachmentsProhibitedToExternalRecipients, attachmentsSetting.IsWarningWhenAttachedRealFile, attachmentProhibitedRecipientsList, recipientsAndAttachmentsNameList, attachmentAlertRecipientsList);
             _checkList = CheckMailBodyAndRecipient(_checkList, displayNameAndRecipient, nameAndDomainsList, generalSetting.IsCheckNameAndDomainsFromRecipients, generalSetting.IsCheckNameAndDomainsIncludeSubject, generalSetting.IsCheckNameAndDomainsFromSubject);
             _checkList = CheckKeywordAndRecipient(_checkList, displayNameAndRecipient, keywordAndRecipientsList, generalSetting.IsCheckKeywordAndRecipientsIncludeSubject);
             _checkList.RecipientExternalDomainNumAll = CountRecipientExternalDomains(displayNameAndRecipient, _checkList.SenderDomain, internalDomainList, false);
@@ -366,7 +367,7 @@ namespace OutlookOkan.Models
         /// <returns>内部ドメインを除く宛先のドメイン数</returns>
         private int CountRecipientExternalDomains(DisplayNameAndRecipient displayNameAndRecipient, string senderDomain, IEnumerable<InternalDomain> internalDomain, bool isToAndCcOnly)
         {
-            var domainList = new HashSet<string>();
+            var domainList = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             if (isToAndCcOnly)
             {
@@ -388,20 +389,7 @@ namespace OutlookOkan.Models
                 }
             }
 
-            var externalDomainsCount = domainList.Count;
-
-            foreach (var _ in internalDomain.Where(internalDomainSetting => domainList.Any(domain => domain.EndsWith(internalDomainSetting.Domain)) && !senderDomain.EndsWith(internalDomainSetting.Domain)))
-            {
-                externalDomainsCount--;
-            }
-
-            //外部ドメインの数のため、送信者のドメインが含まれていた場合それをマイナスする。
-            if (domainList.Contains(senderDomain))
-            {
-                return externalDomainsCount - 1;
-            }
-
-            return externalDomainsCount;
+            return domainList.Count(domain => !domain.Equals(senderDomain, StringComparison.OrdinalIgnoreCase) && !internalDomain.Any(internalDomainSetting => domain.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)));
         }
 
         /// <summary>
@@ -414,16 +402,15 @@ namespace OutlookOkan.Models
             _failedToGetInformationOfRecipientsMailAddressCounter++;
 
             var mailAddress = Resources.FailedToGetInformation + "_" + _failedToGetInformationOfRecipientsMailAddressCounter;
-            if (IsValidEmailAddress(recipient.Name))
-            {
-                mailAddress = recipient.Name;
-            }
-            else
-            {
-                if (IsValidEmailAddress(recipient.Address)) mailAddress = recipient.Address;
-            }
+            if (IsValidEmailAddress(recipient.Name)) mailAddress = recipient.Name;
 
-            if (!IsValidEmailAddress(mailAddress))
+            //表示名が実際の宛先とは別のメールアドレスの場合があるため、実際の宛先を優先する。「@」の前が記号で終わるアドレスなど、IsValidEmailAddressが認識しないものも対象。
+            if (recipient.Address?.Contains("@") == true && !recipient.Address.Equals(mailAddress, StringComparison.OrdinalIgnoreCase)) mailAddress = recipient.Address;
+
+            //ExchangeのCN(X.500)は、SMTPアドレスではない。
+            bool IsSmtpAddress(string address) => address.Contains("@") && !address.StartsWith("/o=", StringComparison.OrdinalIgnoreCase);
+
+            if (!IsSmtpAddress(mailAddress))
             {
                 try
                 {
@@ -459,7 +446,7 @@ namespace OutlookOkan.Models
                 }
             }
 
-            if (!IsValidEmailAddress(mailAddress))
+            if (!IsSmtpAddress(mailAddress))
             {
                 var tempOutlookApp = new Outlook.Application();
                 var tempRecipient = tempOutlookApp.Session.CreateRecipient(recipient.Address);
@@ -509,7 +496,7 @@ namespace OutlookOkan.Models
                 nameAndMailAddress = recipient.Name.Contains($@" ({mailAddress})") ? recipient.Name : recipient.Name + $@" ({mailAddress})";
             }
 
-            if (!IsValidEmailAddress(mailAddress)) mailAddress = nameAndMailAddress;
+            if (!IsSmtpAddress(mailAddress)) mailAddress = nameAndMailAddress;
 
             return new List<NameAndRecipient> { new NameAndRecipient { MailAddress = mailAddress, NameAndMailAddress = nameAndMailAddress } };
         }
@@ -583,10 +570,11 @@ namespace OutlookOkan.Models
                     return exchangeDistributionListMembers;
                 }
 
-                var externalRecipientCounter = 1;
                 var tempOutlookApp = new Outlook.Application();
                 foreach (Outlook.AddressEntry member in addressEntries)
                 {
+                    _failedToGetInformationOfRecipientsMailAddressCounter++;
+
                     var tempRecipient = tempOutlookApp.Session.CreateRecipient(member.Address);
                     var mailAddress = Resources.FailedToGetInformation + "_" + _failedToGetInformationOfRecipientsMailAddressCounter;
 
@@ -606,17 +594,22 @@ namespace OutlookOkan.Models
                             }
                             catch (COMException e)
                             {
-                                switch (e.ErrorCode)
+                                if (e.ErrorCode == -2147467260)
                                 {
-                                    case -2147467260:
-                                        //HRESULT:0x80004004 対策
-                                        Thread.Sleep(10);
-                                        errorCount++;
-                                        break;
-                                    case -2147467259:
-                                        mailAddress = Resources.ExternalRecipient + "_" + externalRecipientCounter;
-                                        externalRecipientCounter++;
-                                        break;
+                                    //HRESULT:0x80004004 対策
+                                    Thread.Sleep(10);
+                                    errorCount++;
+                                }
+                                else
+                                {
+                                    if (e.ErrorCode == -2147467259)
+                                    {
+                                        //HRESULT:0x80004005 社外のメンバー
+                                        _externalRecipientCounter++;
+                                        mailAddress = Resources.ExternalRecipient + "_" + _externalRecipientCounter;
+                                    }
+
+                                    break;
                                 }
                             }
                         }
@@ -825,7 +818,7 @@ namespace OutlookOkan.Models
 
             if (!generalSetting.EnableForgottenToAttachAlert) return checkList;
 
-            if (checkList.MailBody.ToLower().Contains(Resources.AttachmentsKeyword))
+            if (checkList.MailBody.ToLowerInvariant().Contains(Resources.AttachmentsKeyword))
             {
                 checkList.Alerts.Add(new Alert { AlertMessage = Resources.ForgottenToAttachAlert, IsImportant = true, IsWhite = false, IsChecked = false });
             }
@@ -1202,11 +1195,11 @@ namespace OutlookOkan.Models
                     string formattedSize;
                     if (sizeInKb >= 1 || sizeInKb == 0)
                     {
-                        formattedSize = Math.Round(sizeInKb).ToString("##,###");
+                        formattedSize = Math.Round(sizeInKb).ToString("##,###", CultureInfo.CurrentCulture);
                     }
                     else
                     {
-                        formattedSize = sizeInKb.ToString("0.###");
+                        formattedSize = sizeInKb.ToString("0.###", CultureInfo.CurrentCulture);
                     }
 
                     fileSize = formattedSize + "KB";
@@ -1283,7 +1276,7 @@ namespace OutlookOkan.Models
                         }
                     }
 
-                    if (attachmentsSetting.IsEnableOpenAttachedFiles && attachmentsSetting.TargetAttachmentFileExtensionOfOpen.ToLower().Contains(fileType.ToLower()))
+                    if (attachmentsSetting.IsEnableOpenAttachedFiles && attachmentsSetting.TargetAttachmentFileExtensionOfOpen.ToLowerInvariant().Contains(fileType.ToLowerInvariant()))
                     {
                         //ファイルを開くためにテンポラリディレクトリにコピーして、そのパスを記録
                         tempFilePath = Path.Combine(tempDirectoryPath, fileName);
@@ -1513,7 +1506,7 @@ namespace OutlookOkan.Models
             foreach (var to in displayNameAndRecipient.To)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => to.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => to.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -1562,7 +1555,7 @@ namespace OutlookOkan.Models
             foreach (var cc in displayNameAndRecipient.Cc)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => cc.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => cc.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -1611,7 +1604,7 @@ namespace OutlookOkan.Models
             foreach (var bcc in displayNameAndRecipient.Bcc)
             {
                 var isExternal = true;
-                foreach (var _ in internalDomainList.Where(internalDomainSetting => bcc.Key.EndsWith(internalDomainSetting.Domain)))
+                foreach (var _ in internalDomainList.Where(internalDomainSetting => bcc.Key.EndsWith(internalDomainSetting.Domain, StringComparison.OrdinalIgnoreCase)))
                 {
                     isExternal = false;
                 }
@@ -1749,52 +1742,31 @@ namespace OutlookOkan.Models
                     IsWhite = false,
                     IsChecked = false
                 });
-
-                return checkList;
             }
 
             return checkList;
         }
 
         /// <summary>
-        /// 指定した宛先をTo及びCcから削除し、Bccへ追加する。
+        /// 指定した宛先をBccに変更する。
         /// </summary>
         /// <param name="item">Item</param>
-        /// <param name="mailItemsRecipientAndMailAddress">メールアドレスとMailItemのRecipient</param>
+        /// <param name="targetMailItemsRecipients">Bccに変更するMailItemのRecipient</param>
         /// <param name="senderMailAddress">送信元メールアドレス</param>
         /// <param name="isNeedsAddToSender">Toへ送信元アドレスを追加するか否か</param>
-        private void ChangeToBcc<T>(T item, IReadOnlyCollection<MailItemsRecipientAndMailAddress> mailItemsRecipientAndMailAddress, string senderMailAddress, bool isNeedsAddToSender)
+        private void ChangeToBcc<T>(T item, ICollection<string> targetMailItemsRecipients, string senderMailAddress, bool isNeedsAddToSender)
         {
             if ((dynamic)item is null) return;
 
-            var targetMailAddressAndRecipient = new Dictionary<string, string>();
-
+            var targetRecipients = new List<Outlook.Recipient>();
             foreach (Outlook.Recipient recipient in ((dynamic)item).Recipients)
             {
-                foreach (var target in mailItemsRecipientAndMailAddress)
-                {
-                    if (recipient.Address == target.MailItemsRecipient) targetMailAddressAndRecipient[target.MailAddress] = target.MailItemsRecipient;
-                }
+                if (targetMailItemsRecipients.Contains(recipient.Address)) targetRecipients.Add(recipient);
             }
 
-            //Indexを使用してRemoveした場合、Indexがずれ、複数を正しく削除できないため、削除対象を探して削除する。
-            var targetCount = targetMailAddressAndRecipient.Count;
-            while (targetCount > 0)
+            foreach (var recipient in targetRecipients)
             {
-                foreach (var target in targetMailAddressAndRecipient)
-                {
-                    foreach (Outlook.Recipient recipient in ((dynamic)item).Recipients)
-                    {
-                        if (recipient.Address != target.Value) continue;
-                        ((dynamic)item).Recipients.Remove(recipient.Index);
-                        targetCount--;
-                    }
-                }
-            }
-
-            foreach (var addTarget in targetMailAddressAndRecipient.Select(mailAddress => ((dynamic)item).Recipients.Add(mailAddress.Key)))
-            {
-                addTarget.Type = (int)Outlook.OlMailRecipientType.olBCC;
+                recipient.Type = (int)Outlook.OlMailRecipientType.olBCC;
             }
 
             if (isNeedsAddToSender)
@@ -1822,51 +1794,38 @@ namespace OutlookOkan.Models
         {
             if ((!settings.IsAutoChangeToBccWhenLargeNumberOfExternalDomains || settings.IsProhibitedWhenLargeNumberOfExternalDomains || settings.TargetToAndCcExternalDomainsNum > externalDomainNumToAndCc) && !forceAutoChangeRecipientsToBccSetting.IsForceAutoChangeRecipientsToBcc) return displayNameAndRecipient;
 
-            if (forceAutoChangeRecipientsToBccSetting.IsForceAutoChangeRecipientsToBcc && forceAutoChangeRecipientsToBccSetting.IsIncludeInternalDomain)
+            //この後の社内と社外の判定でも使用するため、呼び出し元の内部ドメインの一覧は変更しない。
+            internalDomains = forceAutoChangeRecipientsToBccSetting.IsForceAutoChangeRecipientsToBcc && forceAutoChangeRecipientsToBccSetting.IsIncludeInternalDomain
+                ? new List<InternalDomain>()
+                : new List<InternalDomain>(internalDomains) { new InternalDomain { Domain = senderDomain } };
+
+            bool IsInternal(string mailAddress) => internalDomains.Any(internalDomain => mailAddress.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase));
+
+            //元からBccの宛先には何もしない。
+            var mailRecipients = displayNameAndRecipient.MailRecipientsIndex.Where(recipient => recipient.Type != (int)Outlook.OlMailRecipientType.olBCC).ToList();
+
+            //配布リストや連絡先グループは、メンバーに対象の宛先が1件でもあれば、全体をBccに変換する。
+            var targetMailItemsRecipients = new HashSet<string>(mailRecipients.Where(recipient => !IsInternal(recipient.MailAddress)).Select(recipient => recipient.MailItemsRecipient));
+
+            bool IsTarget(string mailAddress, Outlook.OlMailRecipientType type)
             {
-                internalDomains.Clear();
+                if (!IsInternal(mailAddress)) return true;
+
+                //同じ宛先が、Bccに変換しない宛先にも含まれる場合は、元の場所に残す。
+                var recipients = mailRecipients.Where(recipient => recipient.MailAddress == mailAddress && recipient.Type == (int)type).ToList();
+                return recipients.Count > 0 && recipients.All(recipient => targetMailItemsRecipients.Contains(recipient.MailItemsRecipient));
             }
-            else
+
+            foreach (var to in displayNameAndRecipient.To.Where(to => IsTarget(to.Key, Outlook.OlMailRecipientType.olTo)).ToList())
             {
-                internalDomains.Add(new InternalDomain { Domain = senderDomain });
-            }
-
-            var removeTarget = new List<string>();
-
-            foreach (var to in displayNameAndRecipient.To)
-            {
-                var isInternal = false;
-                foreach (var _ in internalDomains.Where(internalDomain => to.Key.EndsWith(internalDomain.Domain)))
-                {
-                    isInternal = true;
-                }
-                if (isInternal) continue;
-
                 displayNameAndRecipient.Bcc[to.Key] = to.Value;
-                removeTarget.Add(to.Key);
-            }
-            foreach (var target in removeTarget)
-            {
-                _ = displayNameAndRecipient.To.Remove(target);
+                _ = displayNameAndRecipient.To.Remove(to.Key);
             }
 
-            removeTarget.Clear();
-
-            foreach (var cc in displayNameAndRecipient.Cc)
+            foreach (var cc in displayNameAndRecipient.Cc.Where(cc => IsTarget(cc.Key, Outlook.OlMailRecipientType.olCC)).ToList())
             {
-                var isInternal = false;
-                foreach (var _ in internalDomains.Where(internalDomain => cc.Key.EndsWith(internalDomain.Domain)))
-                {
-                    isInternal = true;
-                }
-                if (isInternal) continue;
-
                 displayNameAndRecipient.Bcc[cc.Key] = cc.Value;
-                removeTarget.Add(cc.Key);
-            }
-            foreach (var target in removeTarget)
-            {
-                _ = displayNameAndRecipient.Cc.Remove(target);
+                _ = displayNameAndRecipient.Cc.Remove(cc.Key);
             }
 
             if (forceAutoChangeRecipientsToBccSetting.IsForceAutoChangeRecipientsToBcc)
@@ -1890,20 +1849,7 @@ namespace OutlookOkan.Models
                         : Resources.AutoAddToRecipientByForceAutoChangeRecipientsToBccAddressToAlert, true, false, false);
             }
 
-            var targetMailRecipientsIndex = new List<MailItemsRecipientAndMailAddress>();
-            //元からBccの宛先には何もしない。
-            foreach (var recipient in displayNameAndRecipient.MailRecipientsIndex.Where(recipient => recipient.Type != (int)Outlook.OlMailRecipientType.olBCC))
-            {
-                var isExternal = true;
-                foreach (var _ in internalDomains.Where(internalDomain => recipient.MailAddress.EndsWith(internalDomain.Domain)))
-                {
-                    isExternal = false;
-                }
-
-                if (isExternal) targetMailRecipientsIndex.Add(recipient);
-            }
-
-            ChangeToBcc(item, targetMailRecipientsIndex, thisSenderMailAddress, isNeedsAddToSender);
+            ChangeToBcc(item, targetMailItemsRecipients, thisSenderMailAddress, isNeedsAddToSender);
 
             return displayNameAndRecipient;
         }
@@ -1913,12 +1859,13 @@ namespace OutlookOkan.Models
         /// </summary>
         /// <param name="checkList">CheckList</param>
         /// <param name="isAttachmentsProhibited">添付ファイル付きのメールを送信を禁止するか否か</param>
+        /// <param name="isAttachmentsProhibitedToExternalRecipients">外部の宛先が含まれている場合に、添付ファイル付きのメールの送信を禁止するか否か</param>
         /// <param name="isWarningWhenAttachedRealFile">実ファイルが添付されている場合、リンクとして添付を推奨する旨の警告を表示する否か</param>
         /// <param name="attachmentProhibitedRecipientsList">添付ファイル禁止宛先設定</param>
         /// <param name="recipientsAndAttachmentsNameList">宛先と添付ファイル名の紐づけ設定</param>
         /// <param name="attachmentAlertRecipientsList">添付ファイル警告宛先と警告文設定</param>
         /// <returns>CheckList</returns>
-        private CheckList CheckRecipientsAndAttachments(CheckList checkList, bool isAttachmentsProhibited, bool isWarningWhenAttachedRealFile, IReadOnlyCollection<AttachmentProhibitedRecipients> attachmentProhibitedRecipientsList, IReadOnlyCollection<RecipientsAndAttachmentsName> recipientsAndAttachmentsNameList, IReadOnlyCollection<AttachmentAlertRecipients> attachmentAlertRecipientsList)
+        private CheckList CheckRecipientsAndAttachments(CheckList checkList, bool isAttachmentsProhibited, bool isAttachmentsProhibitedToExternalRecipients, bool isWarningWhenAttachedRealFile, IReadOnlyCollection<AttachmentProhibitedRecipients> attachmentProhibitedRecipientsList, IReadOnlyCollection<RecipientsAndAttachmentsName> recipientsAndAttachmentsNameList, IReadOnlyCollection<AttachmentAlertRecipients> attachmentAlertRecipientsList)
         {
             if (checkList.Attachments.Count <= 0) return checkList;
 
@@ -1929,6 +1876,19 @@ namespace OutlookOkan.Models
 
                 //添付ファイル付きメールの送信が禁止されているため、これ以上何もしない。
                 return checkList;
+            }
+
+            if (isAttachmentsProhibitedToExternalRecipients)
+            {
+                var externalRecipients = checkList.ToAddresses.Concat(checkList.CcAddresses).Concat(checkList.BccAddresses).Where(address => address.IsExternal).Select(address => address.MailAddress).ToList();
+                if (externalRecipients.Count > 0)
+                {
+                    checkList.IsCanNotSendMail = true;
+                    checkList.CanNotSendMailMessage = Resources.AttachmentsProhibitedToExternalRecipientsMessage + "： " + string.Join(" ", externalRecipients);
+
+                    //外部の宛先が含まれる添付ファイル付きメールの送信が禁止されているため、これ以上何もしない。
+                    return checkList;
+                }
             }
 
             if (attachmentProhibitedRecipientsList.Count > 0)
@@ -2081,7 +2041,7 @@ namespace OutlookOkan.Models
             foreach (var to in displayNameAndRecipient.To.Where(to => !selectedContactsList.Contains(to.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => to.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => to.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {
@@ -2096,7 +2056,7 @@ namespace OutlookOkan.Models
             foreach (var cc in displayNameAndRecipient.Cc.Where(cc => !selectedContactsList.Contains(cc.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => cc.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => cc.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {
@@ -2111,7 +2071,7 @@ namespace OutlookOkan.Models
             foreach (var bcc in displayNameAndRecipient.Bcc.Where(bcc => !selectedContactsList.Contains(bcc.Key)))
             {
                 //内部ドメインは対象外
-                if (internalDomainList.Any(internalDomain => bcc.Key.EndsWith(internalDomain.Domain))) continue;
+                if (internalDomainList.Any(internalDomain => bcc.Key.EndsWith(internalDomain.Domain, StringComparison.OrdinalIgnoreCase))) continue;
 
                 if (isProhibitsSendingMailIfRecipientsIsNotRegistered)
                 {

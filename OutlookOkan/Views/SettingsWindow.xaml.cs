@@ -248,6 +248,18 @@ namespace OutlookOkan.Views
             }
         }
 
+        private void DataGrid_TrustedAuthservId_OnCellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+        {
+            if (e.EditAction == DataGridEditAction.Cancel) return;
+
+            var inputText = ((TextBox)e.EditingElement).Text.Trim();
+            if (inputText.Length == 0 || Regex.IsMatch(inputText, @"[\s;()""\\]"))
+            {
+                _ = MessageBox.Show(Properties.Resources.InputAuthservId, Properties.Resources.AppName, MessageBoxButton.OK);
+                e.Cancel = true;
+            }
+        }
+
         private void DataGrid_AutoDeleteRecipients_OnCellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
         {
             var inputText = ((TextBox)e.EditingElement).Text;

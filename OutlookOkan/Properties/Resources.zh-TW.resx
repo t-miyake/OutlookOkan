@@ -326,7 +326,7 @@
     <value>如果你勾選了這個框，你就不能向收件人發送電子郵件，也不能包括關鍵詞。</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>設置的例子</value>
+    <value>設置的例子/備註</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設置</value>
@@ -362,7 +362,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>Version 2.8.3.1.1</value>
+    <value>Version 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>軟件信息</value>
@@ -533,7 +533,7 @@
 
 註冊一個域名，作為內部（公司）域名來處理。
 
-發件人的電子郵件地址的域總是被當作內部域。</value>
+傳送郵件時，發件人的電子郵件地址的域總是被當作內部域。</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>排除設置</value>
@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>你可以防止發送帶有附件的電子郵件，或者顯示警告，建議將文件作為鏈接附加。
 
-你也可以在附上加密的ZIP文件（帶密碼的ZIP文件）時顯示警告或禁止發送電子郵件。</value>
+你也可以在附上加密的ZIP文件（帶密碼的ZIP文件）時顯示警告或禁止發送電子郵件。
+
+你也可以僅在包含外部收件人時禁止發送帶有附件的電子郵件。只要收件人、抄送人、Bcc中有一個地址在確認屏幕上被判定為外部收件人，就會禁止發送。在允許列表中註冊的外部收件人也適用。
+
+簽名標誌等嵌入HTML郵件中的圖片也會被判定為附件。如要排除，請啟用"嵌入HTML郵件中的文件不被視為附件。"。
+
+即使分配列表中有外部成員，默認情況下也無法檢測到。如要檢測，請啟用"顯示一個Exchange分配列表的成員。"。另外，分配列表中所包含的其他分配列表的成員，即使啟用此設置也無法檢測到。</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>外部收件人</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>當附加了一個文件時，禁止發送。</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>當包含外部收件人時，禁止發送帶有附件的電子郵件。</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>如果附上文件，建議在確認屏幕上以鏈接方式附上。</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>禁止發送帶有附件的電子郵件。</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>由於包含外部收件人，禁止發送帶有附件的電子郵件。</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>不相關的收件人和附件。</value>
@@ -863,6 +875,48 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>郵件頭分析例外地址</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>無法取得此郵件的郵件頭，因此無法驗證。</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>寄件者已登錄為郵件頭分析例外地址，因此不對此郵件發出警告。</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>已判定為內部郵件，因此不發出警告。</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>由於沒有接收伺服器的認證結果，無法判斷欺騙的風險。</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>未發現需要警告的問題。</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>驗證郵件頭時發生錯誤。</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>郵件頭中沒有任何認證結果欄位時也顯示警告。（建議：啟用。如果接收伺服器不新增認證結果，導致所有郵件都顯示警告，請停用此項。）</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>對來自已在"內部領域"中註冊的領域、且沒有接收伺服器認證結果（Authentication-Results 等）的郵件不顯示警告。（僅在接收伺服器總是為來自外部的郵件新增認證結果時啟用。本公司的領域也需要註冊。不適用於 Exchange 信箱。）</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>郵件頭分析信任伺服器</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>按郵件頭中的原樣（區分大小寫）註冊接收伺服器新增的 Authentication-Results 的 authserv-id（開頭的主機名稱等）。
+註冊後，郵件頭分析僅使用該 authserv-id 的 Authentication-Results。
+未註冊時，根據郵件頭欄位的順序判斷接收伺服器的認證結果。
+每個帳戶僅註冊最後接收郵件的伺服器的 authserv-id。
+僅當接收伺服器會刪除郵件中原有的、相同 authserv-id 的 Authentication-Results 時才註冊。
+適用於除 Exchange 信箱以外的所有帳戶。
+例) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>輸入不含空格和 ; ( ) " \ 的 authserv-id。</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>電子郵件地址</value>
   </data>
@@ -988,10 +1042,10 @@ zip 檔包含一個包含宏和
     <value>此電子郵件存在被欺騙（寄件者偽造）的風險。</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>如果寄件者沒有實施 DMARC，則顯示警告。</value>
+    <value>如果寄件者沒有實施 DMARC，則顯示警告。（建議：停用）</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>如果收到的電子郵件存在欺騙（寄件者偽造）的風險，則發出警告。</value>
+    <value>如果收到的電子郵件存在欺騙（寄件者偽造）的風險，則發出警告。（建議：啟用）</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>驗證標頭</value>

@@ -326,7 +326,7 @@
     <value>チェックを入れると送信を禁止できます。</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>設定例</value>
+    <value>設定例/備考</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>設定</value>
@@ -362,7 +362,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>バージョン 2.8.3.1.1</value>
+    <value>バージョン 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>バージョン情報</value>
@@ -533,7 +533,7 @@
 
 内部(社内)ドメインとして取り扱う、ドメインを登録します。
 
-※送信元のドメインは、常に内部ドメインとして扱われます。</value>
+※メールの送信時は、送信元のドメインは、常に内部ドメインとして扱われます。</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>対象外設定</value>
@@ -608,7 +608,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>添付ファイル付きのメールを送信できなくしたり、リンクとして添付を推奨する警告を表示させることが可能です。
 
-また、暗号化ZIPファイル(パスワード付きZIPファイル)が添付されている場合に、警告を表示したり、メールの送信を禁止できます。</value>
+また、暗号化ZIPファイル(パスワード付きZIPファイル)が添付されている場合に、警告を表示したり、メールの送信を禁止できます。
+
+外部の宛先が含まれている場合だけ、添付ファイル付きメールの送信を禁止することもできます。To、Cc、Bccのどれかに、確認画面で社外と判定される宛先が1つでもある場合に禁止します。許可リストに登録した社外の宛先も対象です。
+
+署名のロゴなど、HTMLメールに埋め込まれた画像も添付ファイルと判定します。除くには、「HTMLメールに埋め込まれたファイルは、添付ファイルとして扱わない。」をオンにしてください。
+
+配布リストに社外のメンバーがいても、既定では検出できません。検出するには、「Exchange配布リストのメンバーを表示する。」をオンにしてください。なお、配布リストの中にある配布リストのメンバーは、オンにしても検出できません。</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>社外アドレス</value>
@@ -648,6 +654,10 @@
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>ファイルが添付されている場合に、メールの送信を禁止する。※他の設定より優先されます。</value>
   </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>外部の宛先が含まれている場合に、添付ファイル付きメールの送信を禁止する。
+※他の設定より優先されます。</value>
+  </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>ファイルが添付されている場合、リンクとして添付を推奨する旨の警告を表示する。</value>
   </data>
@@ -686,6 +696,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>添付ファイル付きメールの送信は禁止されています。</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>外部の宛先が含まれているため、添付ファイル付きメールの送信は禁止されています。</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>紐づけられていない宛先と添付ファイルです。</value>
@@ -861,6 +874,48 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>ヘッダ解析の例外アドレス</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>このメールはヘッダを取得できないため、ヘッダ検証を行えません。</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>送信者がヘッダ解析の例外アドレスに登録されているため、警告の対象外です。</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>内部メールと判定したため、警告の対象外です。</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>受信サーバーの認証結果が無いため、なりすましの危険性を判定できません。</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>警告の対象となる問題は見つかりませんでした。</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>ヘッダ検証中にエラーが発生しました。</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>認証結果のヘッダが1つも無い場合にも警告を表示する。(推奨: 有効。受信サーバーが認証結果を付けない環境で、すべてのメールに警告が出る場合は無効にしてください。)</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>「内部ドメイン」に登録したドメインからのメールに、受信サーバーの認証結果(Authentication-Resultsなど)が無い場合は、警告の対象外にする。(受信サーバーが外部からのメールに必ず認証結果を付ける場合だけ有効にしてください。自社のドメインも登録が必要です。Exchangeのメールボックスには適用しません。)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>ヘッダ解析で信頼する受信サーバー</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>受信サーバーが付けるAuthentication-Resultsのauthserv-id(先頭にあるホスト名など)を、ヘッダと同じ表記(大文字と小文字を区別)で登録します。
+登録すると、ヘッダ解析では、そのauthserv-idのAuthentication-Resultsだけを使います。
+未登録の場合は、ヘッダの並びから受信サーバーの認証結果を判断します。
+アカウントごとに、最後に受信するサーバーのauthserv-idだけを登録してください。
+メールに元から付いている、同じauthserv-idのAuthentication-Resultsを受信サーバーが削除する場合に限り登録してください。
+Exchangeのメールボックスを除く、すべてのアカウントに適用します。
+例) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>authserv-idを、空白と「;」「(」「)」「"」「\」を含めずに登録してください。</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>メールアドレス</value>
   </data>
@@ -991,10 +1046,10 @@ Outlookを再起動してください。</value>
     <value>なりすまし(送信元偽装)の危険性があります。</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>送信元で「DMARC」が未導入の場合にも警告を表示する。</value>
+    <value>送信元で「DMARC」が未導入の場合にも警告を表示する。(推奨: 無効)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>なりすまし(送信元偽装)の危険性がある場合に警告を表示する。</value>
+    <value>なりすまし(送信元偽装)の危険性がある場合に警告を表示する。(推奨: 有効)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>ヘッダ検証</value>

@@ -35,7 +35,7 @@
     <PublishUrl>publish\</PublishUrl>
     <InstallUrl />
     <TargetCulture>en</TargetCulture>
-    <ApplicationVersion>2.8.3.11</ApplicationVersion>
+    <ApplicationVersion>2.8.4.0</ApplicationVersion>
     <AutoIncrementApplicationRevision>false</AutoIncrementApplicationRevision>
     <UpdateEnabled>false</UpdateEnabled>
     <UpdateInterval>0</UpdateInterval>
@@ -274,6 +274,7 @@
     <Compile Include="Types\NameAndRecipient.cs" />
     <Compile Include="Types\RecipientsAndAttachmentsName.cs" />
     <Compile Include="Types\SecurityForReceivedMail.cs" />
+    <Compile Include="Types\TrustedAuthservId.cs" />
     <Compile Include="Types\Whitelist.cs" />
     <Compile Include="ViewModels\AboutWindowViewModel.cs" />
     <Compile Include="ViewModels\ConfirmationWindowViewModel.cs" />

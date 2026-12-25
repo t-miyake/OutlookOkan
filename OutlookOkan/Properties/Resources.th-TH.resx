@@ -326,7 +326,7 @@
     <value>หากคุณเลือกช่องนี้ คุณจะไม่สามารถส่งอีเมลถึงผู้รับหรือใส่คำหลักได้</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>ตัวอย่างการตั้งค่า</value>
+    <value>ตัวอย่างการตั้งค่า/หมายเหตุ</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>การตั้งค่า</value>
@@ -362,7 +362,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>Version 2.8.3.1.1</value>
+    <value>Version 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>เกี่ยวกับโปรแกรมนี้</value>
@@ -533,7 +533,7 @@
 
 ลงทะเบียนโดเมนที่จะจัดการเป็นโดเมนภายใน (บริษัท)
 
-โดเมนของที่อยู่อีเมลของผู้ส่งจะถือเป็นโดเมนภายในเสมอ</value>
+เมื่อส่งอีเมล โดเมนของที่อยู่อีเมลของผู้ส่งจะถือเป็นโดเมนภายในเสมอ</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>การตั้งค่าการยกเว้น</value>
@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>คุณสามารถป้องกันไม่ให้ส่งอีเมลพร้อมไฟล์แนบ หรือแสดงคำเตือนที่แนะนำให้แนบไฟล์เป็นลิงก์
 
-คุณยังสามารถแสดงคำเตือนหรือห้ามส่งอีเมลเมื่อมีการแนบไฟล์ ZIP ที่เข้ารหัส (ไฟล์ ZIP พร้อมรหัสผ่าน)</value>
+คุณยังสามารถแสดงคำเตือนหรือห้ามส่งอีเมลเมื่อมีการแนบไฟล์ ZIP ที่เข้ารหัส (ไฟล์ ZIP พร้อมรหัสผ่าน)
+
+คุณยังสามารถห้ามส่งอีเมลพร้อมไฟล์แนบเฉพาะเมื่อมีผู้รับภายนอกรวมอยู่ด้วย การส่งจะถูกห้ามหากมีผู้รับอย่างน้อยหนึ่งรายใน To, Cc หรือ Bcc ที่หน้าจอยืนยันระบุว่าเป็นผู้รับภายนอก รวมถึงผู้รับภายนอกที่ลงทะเบียนในรายการที่อนุญาตด้วย
+
+รูปภาพที่ฝังอยู่ในเมล HTML เช่น โลโก้ในลายเซ็น จะถือว่าเป็นไฟล์แนบด้วย หากต้องการยกเว้น ให้เปิด "ไฟล์ที่ฝังอยู่ในเมล HTML จะไม่ถือว่าเป็นไฟล์แนบ"
+
+แม้รายการแจกจ่ายจะมีสมาชิกภายนอก แต่ตามค่าเริ่มต้นจะตรวจไม่พบ หากต้องการตรวจพบ ให้เปิด "แสดงสมาชิกของรายการแจกจ่าย Exchange" ทั้งนี้ สมาชิกของรายการแจกจ่ายที่อยู่ในรายการแจกจ่ายอื่นจะตรวจไม่พบแม้เปิดการตั้งค่านี้</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>ผู้รับภายนอก</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>ห้ามส่งเมื่อมีการแนบไฟล์</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>ห้ามส่งอีเมลพร้อมไฟล์แนบเมื่อมีผู้รับภายนอกรวมอยู่ด้วย</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>หากมีการแนบไฟล์ ขอแนะนำให้แนบเป็นลิงก์ในหน้าจอยืนยัน</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>ห้ามส่งอีเมลพร้อมไฟล์แนบ</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>ห้ามส่งอีเมลพร้อมไฟล์แนบ เนื่องจากมีผู้รับภายนอกรวมอยู่ด้วย</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>ผู้รับและไฟล์แนบที่ไม่เกี่ยวข้อง</value>
@@ -863,6 +875,48 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>ที่อยู่ข้อยกเว้นการวิเคราะห์ส่วนหัว</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>ไม่สามารถดึงส่วนหัวของอีเมลนี้ได้ จึงไม่สามารถตรวจสอบได้</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>ผู้ส่งได้รับการลงทะเบียนเป็นที่อยู่ข้อยกเว้นการวิเคราะห์ส่วนหัว อีเมลนี้จึงไม่อยู่ในเป้าหมายของการเตือน</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>อีเมลนี้ถูกตัดสินว่าเป็นอีเมลภายใน จึงไม่อยู่ในเป้าหมายของการเตือน</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>ไม่สามารถประเมินความเสี่ยงของการปลอมแปลงได้ เนื่องจากไม่มีผลการรับรองความถูกต้องจากเซิร์ฟเวอร์ที่รับอีเมล</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>ไม่พบปัญหาที่ต้องแจ้งเตือน</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>เกิดข้อผิดพลาดระหว่างการตรวจสอบส่วนหัว</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>แสดงคำเตือนเมื่อไม่มีส่วนหัวของผลการรับรองความถูกต้องแม้แต่รายการเดียวด้วย (แนะนำ: เปิดใช้ ให้ปิดใช้หากเซิร์ฟเวอร์ที่รับอีเมลไม่เพิ่มผลการรับรองความถูกต้องและมีคำเตือนแสดงกับอีเมลทุกฉบับ)</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>ไม่แสดงคำเตือนสำหรับอีเมลจากโดเมนที่ลงทะเบียนไว้ใน "โดเมนภายใน" และไม่มีผลการรับรองความถูกต้องจากเซิร์ฟเวอร์ที่รับอีเมล (Authentication-Results เป็นต้น) (เปิดใช้เฉพาะเมื่อเซิร์ฟเวอร์ที่รับอีเมลเพิ่มผลการรับรองความถูกต้องให้กับอีเมลจากภายนอกเสมอ ต้องลงทะเบียนโดเมนของบริษัทคุณด้วย ไม่มีผลกับกล่องจดหมาย Exchange)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>เซิร์ฟเวอร์ที่เชื่อถือได้ของการวิเคราะห์ส่วนหัว</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>ลงทะเบียน authserv-id (เช่น ชื่อโฮสต์ที่อยู่ตอนต้น) ของ Authentication-Results ที่เซิร์ฟเวอร์ที่รับอีเมลเพิ่มไว้ ให้ตรงตามที่เขียนในส่วนหัว (ตัวพิมพ์ใหญ่และตัวพิมพ์เล็กถือว่าต่างกัน)
+เมื่อลงทะเบียนแล้ว การวิเคราะห์ส่วนหัวจะใช้เฉพาะ Authentication-Results ที่มี authserv-id นั้น
+หากไม่ได้ลงทะเบียน จะพิจารณาผลการรับรองความถูกต้องของเซิร์ฟเวอร์ที่รับอีเมลจากลำดับของฟิลด์ส่วนหัว
+สำหรับแต่ละบัญชี ให้ลงทะเบียนเฉพาะ authserv-id ของเซิร์ฟเวอร์ที่รับอีเมลเป็นลำดับสุดท้าย
+ลงทะเบียนเฉพาะเมื่อเซิร์ฟเวอร์ที่รับอีเมลลบ Authentication-Results ที่มี authserv-id เดียวกันซึ่งมีอยู่แล้วในอีเมล
+มีผลกับทุกบัญชี ยกเว้นกล่องจดหมาย Exchange
+เช่น) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>ป้อน authserv-id โดยไม่มีช่องว่างและอักขระ ; ( ) " \</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ที่อยู่อีเมล</value>
   </data>
@@ -988,10 +1042,10 @@
     <value>อีเมลนี้มีความเสี่ยงที่จะถูกปลอมแปลง (การปลอมแปลงผู้ส่ง)</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>แสดงคําเตือนหากผู้ส่งไม่ได้ใช้ DMARC</value>
+    <value>แสดงคําเตือนหากผู้ส่งไม่ได้ใช้ DMARC (แนะนำ: ปิดใช้)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>เตือนหากอีเมลที่ได้รับมีความเสี่ยงที่จะปลอมแปลง (การปลอมแปลงผู้ส่ง)</value>
+    <value>เตือนหากอีเมลที่ได้รับมีความเสี่ยงที่จะปลอมแปลง (การปลอมแปลงผู้ส่ง) (แนะนำ: เปิดใช้)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>ตรวจสอบส่วนหัว</value>

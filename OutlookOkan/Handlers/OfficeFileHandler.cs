@@ -15,9 +15,9 @@ namespace OutlookOkan.Handlers
         {
             //リンクとして添付の場合、実ファイルが存在しない場合がある。
             if (!File.Exists(filePath)) return false;
-            var isEncrypted = false;
+            bool isEncrypted;
 
-            var thisFileType = fileType.ToLower().Replace(".", "");
+            var thisFileType = fileType.ToLowerInvariant().Replace(".", "");
             switch (thisFileType)
             {
                 case "doc":
@@ -40,7 +40,6 @@ namespace OutlookOkan.Handlers
                         wordFile.Close();
                         Thread.Sleep(10);
                         _ = Marshal.ReleaseComObject(wordFile);
-                        wordFile = null;
                     }
                     catch (Exception e)
                     {
@@ -69,7 +68,6 @@ namespace OutlookOkan.Handlers
                         excelFile.Close(false);
                         Thread.Sleep(10);
                         _ = Marshal.ReleaseComObject(excelFile);
-                        excelFile = null;
                     }
                     catch (Exception e)
                     {
@@ -90,7 +88,6 @@ namespace OutlookOkan.Handlers
                         pptFile.Close();
                         Thread.Sleep(10);
                         _ = Marshal.ReleaseComObject(pptFile);
-                        pptFile = null;
                     }
                     catch (Exception e)
                     {
@@ -111,7 +108,7 @@ namespace OutlookOkan.Handlers
             if (CheckOfficeFileIsEncrypted(filePath, fileType)) return false;
 
             var isHasVbProject = false;
-            var thisFileType = fileType.ToLower().Replace(".", "");
+            var thisFileType = fileType.ToLowerInvariant().Replace(".", "");
 
             switch (thisFileType)
             {
@@ -143,7 +140,6 @@ namespace OutlookOkan.Handlers
                             excelFile.Close(false);
                             Thread.Sleep(10);
                             _ = Marshal.ReleaseComObject(excelFile);
-                            excelFile = null;
                         }
                     }
                     catch (Exception)
@@ -178,7 +174,6 @@ namespace OutlookOkan.Handlers
                             wordFile.Close(false);
                             Thread.Sleep(10);
                             _ = Marshal.ReleaseComObject(wordFile);
-                            wordFile = null;
                         }
                     }
                     catch (Exception)
@@ -206,7 +201,6 @@ namespace OutlookOkan.Handlers
                             pptFile.Close();
                             Thread.Sleep(10);
                             _ = Marshal.ReleaseComObject(pptFile);
-                            pptFile = null;
                         }
                     }
                     catch (Exception)

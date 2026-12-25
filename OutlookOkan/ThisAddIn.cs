@@ -22,6 +22,8 @@ namespace OutlookOkan
         private readonly SecurityForReceivedMail _securityForReceivedMail = new SecurityForReceivedMail();
         private readonly List<AlertKeywordOfSubjectWhenOpeningMail> _alertKeywordOfSubjectWhenOpeningMail = new List<AlertKeywordOfSubjectWhenOpeningMail>();
         private readonly HashSet<string> _mailHeaderAnalysisExceptionAddresses = new HashSet<string>();
+        private readonly HashSet<string> _trustedAuthservIds = new HashSet<string>();
+        private readonly List<string> _internalDomains = new List<string>();
 
         private Outlook.Inspectors _inspectors;
         private Outlook.Explorer _currentExplorer;
@@ -49,6 +51,12 @@ namespace OutlookOkan
             }
 
             LoadSecurityForReceivedMail();
+
+            //リボンのヘッダ検証は受信メールのセキュリティが無効でも使えるため、ヘッダ解析の設定は常に読み込む。(失敗しても残りの初期化は続ける)
+            LoadOrWarn(LoadMailHeaderAnalysisExceptionAddressData, Properties.Resources.MailHeaderAnalysisExceptionAddress);
+            LoadOrWarn(LoadTrustedAuthservIdData, Properties.Resources.MailHeaderAnalysisTrustedAuthservId);
+            LoadOrWarn(LoadInternalDomainData, Properties.Resources.InternalDomain);
+
             if (_securityForReceivedMail.IsEnableSecurityForReceivedMail)
             {
                 try
@@ -84,7 +92,6 @@ namespace OutlookOkan
                             };
 
                             LoadAlertKeywordOfSubjectWhenOpeningMailsData();
-                            LoadMailHeaderAnalysisExceptionAddressData();
                             _currentExplorer.SelectionChange += CurrentExplorer_SelectionChange;
 
                         }
@@ -116,6 +123,10 @@ namespace OutlookOkan
             var selection = currentExplorer.Selection;
             if (selection is null || selection.Count != 1) return;
             if (!(selection[1] is Outlook.MailItem selectedMail)) return;
+
+            //送信待ちのメールは、プロパティを読み取ると送信が取り消されることがあるため、何もしない。
+            if (selectedMail.Submitted) return;
+
             if (_currentMailItemEntryId == selectedMail.EntryID) return;
 
             if (_currentMailItem != null)
@@ -158,7 +169,7 @@ namespace OutlookOkan
             {
                 try
                 {
-                    AnalyzeMailHeaderAndWarn(selectedMail);
+                    AnalyzeMailHeader(selectedMail, false);
                 }
                 catch (Exception)
                 {
@@ -182,84 +193,82 @@ namespace OutlookOkan
         }
 
         /// <summary>
-        /// 選択された受信メールのヘッダを解析し、なりすまし等の危険がある場合に警告する。
-        /// ヘッダ・送信者アドレスの取得は OutlookItemHelper を用い、Exchange以外やヘッダを持たないメールでも例外で落ちないようにする。
+        /// 受信メールのヘッダを解析し、なりすまし等の危険がある場合に警告する。自動の警告とリボンのヘッダ検証で同じ判定を使う。
+        /// ヘッダ・送信者アドレスの取得はOutlookItemHelperを用い、Exchange以外やヘッダを持たないメールでも例外で落ちないようにする。
         /// </summary>
-        /// <param name="selectedMail">対象のメールアイテム</param>
-        private void AnalyzeMailHeaderAndWarn(Outlook.MailItem selectedMail)
+        /// <param name="mail">対象のメールアイテム</param>
+        /// <param name="isManualVerification">リボンのヘッダ検証から呼ぶ場合はtrue。警告の有無にかかわらず判定の結果を表示する。</param>
+        internal void AnalyzeMailHeader(Outlook.MailItem mail, bool isManualVerification)
         {
-            //例外アドレス(なりすまし判定の対象外)からの受信メールは警告しない。
-            var senderAddress = OutlookItemHelper.TryGetSenderSmtpAddress(selectedMail);
-            if (!(senderAddress is null) && _mailHeaderAnalysisExceptionAddresses.Contains(senderAddress.Trim().ToLowerInvariant()))
-            {
-                return;
-            }
+            //Exchangeが付ける認証結果にはauthserv-idが無いことがあるため、Exchangeのメールボックスでは信頼するauthserv-idを使わない。
+            var isExchangeStore = OutlookItemHelper.IsInExchangeStore(mail);
 
             //Exchange以外やヘッダを持たないメールでは取得できないため、解析をスキップする。
-            var header = OutlookItemHelper.TryGetTransportHeaders(selectedMail);
-            if (string.IsNullOrEmpty(header)) return;
-
-            var analysisResults = MailHeaderHandler.ValidateEmailHeader(header);
-            if (analysisResults is null) return;
-
-            //送信者SMTPが取得できなかった場合の保険として、ヘッダ上のFromアドレスでも例外判定する。
-            if (analysisResults.TryGetValue("From Address", out var fromAddress) && !string.IsNullOrEmpty(fromAddress) && _mailHeaderAnalysisExceptionAddresses.Contains(fromAddress.Trim().ToLowerInvariant()))
+            var analysisResults = MailHeaderHandler.ValidateEmailHeader(OutlookItemHelper.TryGetTransportHeaders(mail), isExchangeStore == true ? null : _trustedAuthservIds);
+            if (analysisResults is null)
             {
+                if (isManualVerification)
+                {
+                    _ = MessageBox.Show(Properties.Resources.MailHeaderNotAvailable, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+                }
                 return;
             }
 
-            var isInternalMail = analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && analysisResults["Internal"] == "TRUE";
+            var exclusion = MailHeaderHandler.DetermineExclusion(analysisResults, OutlookItemHelper.TryGetSenderSmtpAddress(mail), _mailHeaderAnalysisExceptionAddresses, isExchangeStore, _internalDomains, _securityForReceivedMail);
+            var warnings = new List<MailHeaderHandler.Warning>();
+            if (exclusion == MailHeaderHandler.Exclusion.None)
+            {
+                warnings = isManualVerification ? MailHeaderHandler.DetermineManualWarnings(analysisResults, _securityForReceivedMail) : MailHeaderHandler.DetermineWarnings(analysisResults, _securityForReceivedMail);
+            }
 
-            //内部から内部へのメールの場合、警告は行わない。
-            if (isInternalMail) return;
+            if (!isManualVerification && warnings.Count == 0) return;
 
             var message = "";
-            foreach (KeyValuePair<string, string> entry in analysisResults)
+            foreach (var entry in analysisResults)
             {
                 message += ($"{entry.Key}: {entry.Value}") + Environment.NewLine;
             }
 
-            if (_securityForReceivedMail.IsShowWarningWhenSpoofingRisk)
+            if (!isManualVerification)
             {
-                if (_securityForReceivedMail.IsShowWarningWhenDmarcNotImplemented)
+                foreach (var warning in warnings)
                 {
-                    //DMARCがPASSでない場合、常に警告
-                    if (analysisResults["DMARC"] != "PASS")
-                    {
-                        _ = MessageBox.Show(Properties.Resources.SpoofingRiskWaring + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    _ = MessageBox.Show(GetMailHeaderWarningText(warning) + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
                 }
-                else
-                {
-                    var selfGeneratedDmarcResult = MailHeaderHandler.DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"]);
+                return;
+            }
 
-                    if (analysisResults["DMARC"] != "PASS" && analysisResults["DMARC"] != "BESTGUESSPASS" && selfGeneratedDmarcResult == "FAIL")
-                    {
-                        _ = MessageBox.Show(Properties.Resources.SpoofingRiskWaring + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
+            message += ($"DMARC By OKan: {MailHeaderHandler.DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"])}") + Environment.NewLine;
+
+            if (exclusion != MailHeaderHandler.Exclusion.None)
+            {
+                var reason = exclusion == MailHeaderHandler.Exclusion.ExceptionAddress ? Properties.Resources.MailHeaderExcludedByExceptionAddress : Properties.Resources.MailHeaderExcludedAsInternalMail;
+                _ = MessageBox.Show(reason + Environment.NewLine + Environment.NewLine + message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else if (warnings.Count != 0)
+            {
+                _ = MessageBox.Show(string.Join(Environment.NewLine, warnings.Select(GetMailHeaderWarningText)) + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             else
             {
-                //「なりすまし(送信元偽装)の危険性がある場合に警告する。」機能が有効な場合、SPFやDKIM単独の確認は行わない。
+                _ = MessageBox.Show(Properties.Resources.MailHeaderNoWarning + Environment.NewLine + Environment.NewLine + message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
 
-                //SPFレコードの検証に失敗した場合に警告を表示する。
-                if (_securityForReceivedMail.IsShowWarningWhenSpfFails)
-                {
-                    if (analysisResults["SPF"] == "FAIL" || analysisResults["SPF"] == "NONE")
-                    {
-                        _ = MessageBox.Show(Properties.Resources.SpfWarning1 + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-
-                //DKIMレコードの検証に失敗した場合に警告を表示する。
-                if (_securityForReceivedMail.IsShowWarningWhenDkimFails)
-                {
-                    if (analysisResults["DKIM"] == "FAIL")
-                    {
-                        _ = MessageBox.Show(Properties.Resources.DkimWarning1 + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
+        private static string GetMailHeaderWarningText(MailHeaderHandler.Warning warning)
+        {
+            switch (warning)
+            {
+                case MailHeaderHandler.Warning.SpoofingRisk:
+                    return Properties.Resources.SpoofingRiskWaring;
+                case MailHeaderHandler.Warning.NoAuthenticationResults:
+                    return Properties.Resources.MailHeaderNoAuthenticationResults;
+                case MailHeaderHandler.Warning.SpfFail:
+                    return Properties.Resources.SpfWarning1;
+                case MailHeaderHandler.Warning.DkimFail:
+                    return Properties.Resources.DkimWarning1;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(warning), warning, null);
             }
         }
 
@@ -402,7 +411,7 @@ namespace OutlookOkan
                 //Officeファイル内にマクロが含まれている場合の警告
                 if (_securityForReceivedMail.IsWarnBeforeOpeningAttachmentsThatContainMacros)
                 {
-                    if (OfficeFileHandler.CheckOfficeFileHasVbProject(tempFilePath, Path.GetExtension(attachment.FileName).ToLower()))
+                    if (OfficeFileHandler.CheckOfficeFileHasVbProject(tempFilePath, Path.GetExtension(attachment.FileName).ToLowerInvariant()))
                     {
                         var dialogResult = MessageBox.Show(Properties.Resources.SuspiciousAttachment_macro + Environment.NewLine + Properties.Resources.OpenAttachmentWarning1 + Environment.NewLine + Environment.NewLine + attachment.FileName, Properties.Resources.OpenAttachmentWarning1, MessageBoxButton.YesNo, MessageBoxImage.Exclamation);
                         if (dialogResult == MessageBoxResult.Yes)
@@ -412,15 +421,6 @@ namespace OutlookOkan
                         else
                         {
                             cancel = true;
-                            try
-                            {
-                                File.Delete(tempFilePath);
-                            }
-                            catch (Exception)
-                            {
-                                //Do Nothing.
-                            }
-                            return;
                         }
                     }
                 }
@@ -615,9 +615,9 @@ namespace OutlookOkan
 
                 if (_generalSetting.IsEnableRecipientsAreSortedByDomain)
                 {
-                    checklist.ToAddresses = checklist.ToAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
-                    checklist.CcAddresses = checklist.CcAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
-                    checklist.BccAddresses = checklist.BccAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
+                    checklist.ToAddresses = checklist.ToAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
+                    checklist.CcAddresses = checklist.CcAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
+                    checklist.BccAddresses = checklist.BccAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
                 }
 
                 if (checklist.IsCanNotSendMail)
@@ -708,6 +708,8 @@ namespace OutlookOkan
             _securityForReceivedMail.IsWarnBeforeOpeningAttachmentsThatContainMacros = securityForReceivedMail[0].IsWarnBeforeOpeningAttachmentsThatContainMacros;
             _securityForReceivedMail.IsShowWarningWhenSpoofingRisk = securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             _securityForReceivedMail.IsShowWarningWhenDmarcNotImplemented = securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
+            _securityForReceivedMail.IsExcludeInternalDomainWithoutAuthenticationResults = securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
+            _securityForReceivedMail.IsShowWarningWhenNoAuthenticationResults = securityForReceivedMail[0].IsShowWarningWhenNoAuthenticationResults;
         }
 
         /// <summary>
@@ -729,6 +731,44 @@ namespace OutlookOkan
             {
                 _ = _mailHeaderAnalysisExceptionAddresses.Add(data.TargetAddress.Trim().ToLowerInvariant());
             }
+        }
+
+        /// <summary>
+        /// 設定を読み込む。(失敗した場合は、設定の名前とエラーの内容を表示する)
+        /// </summary>
+        /// <param name="load">設定を読み込む処理</param>
+        /// <param name="settingName">設定の名前</param>
+        private static void LoadOrWarn(Action load, string settingName)
+        {
+            try
+            {
+                load();
+            }
+            catch (Exception exception)
+            {
+                _ = MessageBox.Show(settingName + Environment.NewLine + exception.Message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        /// <summary>
+        /// メールヘッダ解析で信頼する受信サーバーのauthserv-idを設定ファイルから読み込む。
+        /// </summary>
+        private void LoadTrustedAuthservIdData()
+        {
+            var trustedAuthservIds = CsvFileHandler.ReadCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv").Where(x => !string.IsNullOrWhiteSpace(x.AuthservId));
+            foreach (var data in trustedAuthservIds)
+            {
+                _ = _trustedAuthservIds.Add(data.AuthservId.Trim());
+            }
+        }
+
+        /// <summary>
+        /// メールヘッダ解析で使用する内部ドメインを設定ファイルから読み込む。
+        /// </summary>
+        private void LoadInternalDomainData()
+        {
+            var internalDomains = CsvFileHandler.ReadCsv<InternalDomain>(typeof(InternalDomainMap), "InternalDomainList.csv").Where(x => !string.IsNullOrWhiteSpace(x.Domain));
+            _internalDomains.AddRange(internalDomains.Select(x => x.Domain.Trim()));
         }
 
         /// <summary>
@@ -771,6 +811,7 @@ namespace OutlookOkan
             _generalSetting.IsShowConfirmationAtSendTaskRequest = generalSetting[0].IsShowConfirmationAtSendTaskRequest;
             _generalSetting.IsAutoCheckAttachments = generalSetting[0].IsAutoCheckAttachments;
             _generalSetting.IsCheckKeywordAndRecipientsIncludeSubject = generalSetting[0].IsCheckKeywordAndRecipientsIncludeSubject;
+            _generalSetting.IsAttachmentsProhibitedToExternalRecipients = generalSetting[0].IsAttachmentsProhibitedToExternalRecipients;
         }
 
         /// <summary>
@@ -881,9 +922,9 @@ namespace OutlookOkan
             for (var i = recipients.Count; i >= 1; i--)
             {
                 var recipient = recipients[i];
-                var address = recipient.Address.ToLower();
+                var address = recipient.Address.ToLowerInvariant();
 
-                foreach (var recipientToDelete in autoDeleteRecipients.Select(settings => settings.Recipient.ToLower()))
+                foreach (var recipientToDelete in autoDeleteRecipients.Select(settings => settings.Recipient.ToLowerInvariant()))
                 {
                     if (recipientToDelete.StartsWith("@") && address.EndsWith(recipientToDelete))
                     {

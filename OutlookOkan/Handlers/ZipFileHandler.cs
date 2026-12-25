@@ -38,7 +38,7 @@ namespace OutlookOkan.Handlers
                             }
 
                             var extension = Path.GetExtension(entry.Name);
-                            IncludeExtensions.Add(extension.ToLower());
+                            IncludeExtensions.Add(extension.ToLowerInvariant());
 
                             if (!isEncrypted)
                             {

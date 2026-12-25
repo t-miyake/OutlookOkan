@@ -326,7 +326,7 @@
     <value>If you check this box, you can't send an email to the recipient or include the keyword.</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>Example of settings.</value>
+    <value>Examples/Notes</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>Settings</value>
@@ -362,7 +362,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>Version 2.8.3.1.1</value>
+    <value>Version 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>About</value>
@@ -533,7 +533,7 @@ Closing the edit screen will not send this email.</value>
 
 Register a domain to be handled as an internal (company) domain.
 
-The domain of the sender's email address is always treated as an internal domain.</value>
+When sending mail, the domain of the sender's email address is always treated as an internal domain.</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>Exclusion settings</value>
@@ -610,7 +610,13 @@ It is also possible to force all recipients to be converted to Bcc.</value>
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>You can prevent emails with attachments from being sent, or display a warning that recommends attaching the file as a link.
 
-You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached.</value>
+You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached.
+
+You can also prohibit sending emails with attachments only when external recipients are included. Sending is prohibited if at least one recipient in To, Cc, or Bcc is determined to be external on the confirmation window. External recipients registered in the allowlist are also covered.
+
+Images embedded in HTML mail, such as signature logos, are also determined to be attachments. To exclude them, turn on "A file embedded in an HTML mail is not treated as an attachment."
+
+Even if a distribution list has external members, they are not detected by default. To detect them, turn on "Show the members of an Exchange distribution list." Members of a distribution list inside another distribution list are not detected even when this setting is on.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>External recipient</value>
@@ -649,6 +655,9 @@ If the alerting text is blank, the confirmation screen will show the default ale
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>Sending is prohibited when a file is attached.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>Sending e-mail with attachments is prohibited when external recipients are included.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>If a file is attached, it is recommended to attach it as a link on the confirmation window.</value>
@@ -689,6 +698,9 @@ If the recipients and the attached file name do not match, a warning will be dis
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>Sending e-mail with attachments is prohibited.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>Sending e-mail with attachments is prohibited because external recipients are included.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>Unrelated recipients and attachments.</value>
@@ -864,6 +876,48 @@ If there is no recipient corresponding to the keywords in the body of the e-mail
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>Header analysis exception address</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>The header of this email could not be retrieved, so it cannot be verified.</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>The sender is registered as a header analysis exception address, so this email is not subject to warnings.</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>This email was determined to be internal, so it is not subject to warnings.</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>The risk of spoofing cannot be determined because there are no authentication results from the receiving server.</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>No problems that require a warning were found.</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>An error occurred while verifying the header.</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>Also display a warning if there are no authentication result headers at all. (Recommended: enabled. Disable it if the receiving server does not add authentication results and a warning appears for every email.)</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>Do not warn about mail from a domain registered in "Internal domain" if it has no authentication results (Authentication-Results, etc.) from the receiving server. (Enable only if the receiving server always adds authentication results to mail from outside. Your own domain must also be registered. Not applied to Exchange mailboxes.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Header analysis trusted server</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Register the authserv-id (such as the host name at the beginning) of the Authentication-Results added by the receiving server, exactly as written in the header (case-sensitive).
+When registered, header analysis uses only the Authentication-Results with that authserv-id.
+If none is registered, the receiving server's authentication results are determined from the order of the header fields.
+For each account, register only the authserv-id of the last server that receives the mail.
+Register only if the receiving server deletes any Authentication-Results with the same authserv-id that the mail already contains.
+Applied to all accounts except Exchange mailboxes.
+e.g.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>Enter an authserv-id without spaces or any of the characters ; ( ) " \</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Mail address</value>
   </data>
@@ -989,10 +1043,10 @@ risk of infection with a virus.</value>
     <value>This email is at risk of being spoofed (sender forgery).</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>Display a warning if the sender has not implemented DMARC.</value>
+    <value>Display a warning if the sender has not implemented DMARC. (Recommended: disabled)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>Warn if the received email is at risk of spoofing (sender forgery).</value>
+    <value>Warn if the received email is at risk of spoofing (sender forgery). (Recommended: enabled)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>Verify Header</value>

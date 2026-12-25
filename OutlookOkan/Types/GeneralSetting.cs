@@ -32,6 +32,7 @@ namespace OutlookOkan.Types
         public bool IsShowConfirmationAtSendTaskRequest { get; set; }
         public bool IsAutoCheckAttachments { get; set; }
         public bool IsCheckKeywordAndRecipientsIncludeSubject { get; set; }
+        public bool IsAttachmentsProhibitedToExternalRecipients { get; set; }
     }
 
     public sealed class GeneralSettingMap : ClassMap<GeneralSetting>
@@ -119,6 +120,9 @@ namespace OutlookOkan.Types
                 .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
 
             _ = Map(m => m.IsCheckKeywordAndRecipientsIncludeSubject).Index(27).TypeConverterOption
+                .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
+
+            _ = Map(m => m.IsAttachmentsProhibitedToExternalRecipients).Index(28).TypeConverterOption
                 .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
         }
     }

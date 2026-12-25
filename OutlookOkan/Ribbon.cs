@@ -1,8 +1,6 @@
-﻿using OutlookOkan.Handlers;
-using OutlookOkan.Helpers;
+﻿using OutlookOkan.Helpers;
 using OutlookOkan.Views;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -50,42 +48,21 @@ namespace OutlookOkan
         {
             try
             {
-                var explorer = Globals.ThisAddIn.Application.ActiveExplorer();
-                if (!(explorer.Selection[1] is Outlook.MailItem mailItem)) return;
+                var selection = Globals.ThisAddIn.Application.ActiveExplorer().Selection;
+                if (selection.Count == 0 || !(selection[1] is Outlook.MailItem mailItem)) return;
 
-                var headers = OutlookItemHelper.TryGetTransportHeaders(mailItem);
-                if (string.IsNullOrEmpty(headers)) return;
-
-                var analysisResults = MailHeaderHandler.ValidateEmailHeader(headers);
-                var selfGeneratedDmarcResult = MailHeaderHandler.DetermineDmarcResult(analysisResults["SPF"], analysisResults["SPF Alignment"], analysisResults["DKIM"], analysisResults["DKIM Alignment"]);
-
-                var message = "";
-                foreach (KeyValuePair<string, string> entry in analysisResults)
+                //送信待ちのメールは、プロパティを読み取ると送信が取り消されることがあるため、検証しない。
+                if (mailItem.Submitted)
                 {
-                    message += ($"{entry.Key}: {entry.Value}") + Environment.NewLine;
+                    _ = MessageBox.Show(Properties.Resources.MailHeaderNotAvailable, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
                 }
-                message += ($"DMARC By OKan: {selfGeneratedDmarcResult}") + Environment.NewLine;
 
-                if (analysisResults["Internal"] == "TRUE")
-                {
-                    message = "Internal: TRUE";
-                    _ = MessageBox.Show(message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else
-                {
-                    if (analysisResults["DMARC"] != "PASS" && analysisResults["DMARC"] != "BESTGUESSPASS" && selfGeneratedDmarcResult == "FAIL")
-                    {
-                        _ = MessageBox.Show(Properties.Resources.SpoofingRiskWaring + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                    else
-                    {
-                        _ = MessageBox.Show(message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                }
+                Globals.ThisAddIn.AnalyzeMailHeader(mailItem, true);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                //Do Nothing.
+                _ = MessageBox.Show(Properties.Resources.MailHeaderVerificationFailed + Environment.NewLine + e.Message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

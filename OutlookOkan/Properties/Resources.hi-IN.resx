@@ -327,7 +327,7 @@
     <value>यदि आप इस बॉक्स को चेक करते हैं, तो आप प्राप्तकर्ता को ईमेल नहीं भेज सकते हैं या कीवर्ड शामिल नहीं कर सकते हैं।</value>
   </data>
   <data name="SettingExample" xml:space="preserve">
-    <value>सेटिंग्स का उदाहरण।</value>
+    <value>उदाहरण/टिप्पणियाँ</value>
   </data>
   <data name="Settings" xml:space="preserve">
     <value>समायोजन</value>
@@ -363,7 +363,7 @@
     <value>Copyright (C) 2026 Noraneko Inc.</value>
   </data>
   <data name="Version" xml:space="preserve">
-    <value>Version 2.8.3.1.1</value>
+    <value>Version 2.8.4</value>
   </data>
   <data name="VersionInfo" xml:space="preserve">
     <value>कार्यक्रम के बारे में</value>
@@ -534,7 +534,7 @@
 
 एक आंतरिक (कंपनी) डोमेन के रूप में नियंत्रित किए जाने वाले डोमेन को पंजीकृत करें।
 
-प्रेषक के ईमेल पते के डोमेन को हमेशा आंतरिक डोमेन माना जाता है।</value>
+ईमेल भेजते समय, प्रेषक के ईमेल पते के डोमेन को हमेशा आंतरिक डोमेन माना जाता है।</value>
   </data>
   <data name="ExclusionSettings" xml:space="preserve">
     <value>बहिष्करण सेटिंग</value>
@@ -610,7 +610,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>आप अटैचमेंट वाले ईमेल को भेजे जाने से रोक सकते हैं, या एक चेतावनी प्रदर्शित कर सकते हैं जो फ़ाइल को लिंक के रूप में संलग्न करने की अनुशंसा करती है।
 
-एन्क्रिप्टेड ज़िप फ़ाइल (पासवर्ड के साथ ज़िप फ़ाइल) संलग्न होने पर आप एक चेतावनी प्रदर्शित कर सकते हैं या ईमेल भेजने पर रोक लगा सकते हैं।</value>
+एन्क्रिप्टेड ज़िप फ़ाइल (पासवर्ड के साथ ज़िप फ़ाइल) संलग्न होने पर आप एक चेतावनी प्रदर्शित कर सकते हैं या ईमेल भेजने पर रोक लगा सकते हैं।
+
+आप अटैचमेंट वाले ईमेल को भेजने पर केवल तब भी रोक लगा सकते हैं जब बाहरी प्राप्तकर्ता शामिल हों। यदि To, Cc या Bcc में कम से कम एक प्राप्तकर्ता पुष्टिकरण स्क्रीन पर बाहरी माना जाता है, तो भेजना प्रतिबंधित होता है। यह अनुमति सूची में पंजीकृत बाहरी प्राप्तकर्ताओं पर भी लागू होता है।
+
+हस्ताक्षर के लोगो जैसी HTML मेल में एम्बेड की गई छवियों को भी अनुलग्नक माना जाता है। उन्हें बाहर रखने के लिए, "HTML मेल में एम्बेड की गई फ़ाइल को अनुलग्नक के रूप में नहीं माना जाता है।" चालू करें।
+
+वितरण सूची में बाहरी सदस्य होने पर भी, डिफ़ॉल्ट रूप से उनका पता नहीं लगाया जाता है। उनका पता लगाने के लिए, "एक्सचेंज वितरण सूची के सदस्यों को दिखाएं।" चालू करें। किसी वितरण सूची के अंदर मौजूद दूसरी वितरण सूची के सदस्यों का पता इसे चालू करने पर भी नहीं लगाया जा सकता।</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>बाहरी प्राप्तकर्ता</value>
@@ -649,6 +655,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>फ़ाइल संलग्न होने पर भेजना प्रतिबंधित है।</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>बाहरी प्राप्तकर्ता शामिल होने पर अनुलग्नकों के साथ ई-मेल भेजना प्रतिबंधित है।</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>यदि कोई फ़ाइल संलग्न है, तो उसे पुष्टिकरण स्क्रीन पर एक लिंक के रूप में संलग्न करने की अनुशंसा की जाती है।</value>
@@ -689,6 +698,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>अनुलग्नकों के साथ ई-मेल भेजना प्रतिबंधित है।</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>बाहरी प्राप्तकर्ता शामिल होने के कारण अनुलग्नकों के साथ ई-मेल भेजना प्रतिबंधित है।</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>असंबंधित प्राप्तकर्ता और अनुलग्नक।</value>
@@ -864,6 +876,48 @@
   <data name="MailHeaderAnalysisExceptionAddress" xml:space="preserve">
     <value>हेडर विश्लेषण अपवाद पता</value>
   </data>
+  <data name="MailHeaderNotAvailable" xml:space="preserve">
+    <value>इस ईमेल का हेडर प्राप्त नहीं किया जा सका, इसलिए इसे सत्यापित नहीं किया जा सकता।</value>
+  </data>
+  <data name="MailHeaderExcludedByExceptionAddress" xml:space="preserve">
+    <value>प्रेषक हेडर विश्लेषण अपवाद पते के रूप में पंजीकृत है, इसलिए इस ईमेल पर चेतावनी लागू नहीं होती।</value>
+  </data>
+  <data name="MailHeaderExcludedAsInternalMail" xml:space="preserve">
+    <value>इस ईमेल को आंतरिक माना गया है, इसलिए इस पर चेतावनी लागू नहीं होती।</value>
+  </data>
+  <data name="MailHeaderNoAuthenticationResults" xml:space="preserve">
+    <value>प्राप्त करने वाले सर्वर के प्रमाणीकरण परिणाम न होने के कारण स्पूफिंग के जोखिम का निर्धारण नहीं किया जा सकता।</value>
+  </data>
+  <data name="MailHeaderNoWarning" xml:space="preserve">
+    <value>चेतावनी देने योग्य कोई समस्या नहीं मिली।</value>
+  </data>
+  <data name="MailHeaderVerificationFailed" xml:space="preserve">
+    <value>हेडर सत्यापित करते समय एक त्रुटि हुई।</value>
+  </data>
+  <data name="IsShowWarningWhenNoAuthenticationResults" xml:space="preserve">
+    <value>प्रमाणीकरण परिणाम का एक भी हेडर न होने पर भी चेतावनी प्रदर्शित करें। (अनुशंसित: सक्षम। यदि प्राप्त करने वाला सर्वर प्रमाणीकरण परिणाम नहीं जोड़ता और हर ईमेल पर चेतावनी दिखती है, तो इसे अक्षम करें।)</value>
+  </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>"आंतरिक डोमेन" में पंजीकृत डोमेन से आए उन ईमेल पर चेतावनी न दिखाएँ जिनमें प्राप्त करने वाले सर्वर के प्रमाणीकरण परिणाम (Authentication-Results आदि) नहीं हैं। (केवल तभी सक्षम करें जब प्राप्त करने वाला सर्वर बाहर से आए ईमेल में हमेशा प्रमाणीकरण परिणाम जोड़ता हो। अपना डोमेन भी पंजीकृत करना आवश्यक है। Exchange मेलबॉक्स पर लागू नहीं होता।)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>हेडर विश्लेषण का विश्वसनीय सर्वर</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>प्राप्त करने वाले सर्वर द्वारा जोड़े गए Authentication-Results का authserv-id (जैसे शुरुआत में दिया गया होस्ट नाम) ठीक वैसे ही पंजीकृत करें जैसा हेडर में लिखा है (बड़े और छोटे अक्षरों में अंतर किया जाता है)।
+पंजीकृत होने पर, हेडर विश्लेषण केवल उसी authserv-id वाले Authentication-Results का उपयोग करता है।
+पंजीकृत न होने पर, प्राप्त करने वाले सर्वर के प्रमाणीकरण परिणाम हेडर फ़ील्ड के क्रम से निर्धारित किए जाते हैं।
+प्रत्येक खाते के लिए, केवल ईमेल को अंत में प्राप्त करने वाले सर्वर का authserv-id पंजीकृत करें।
+केवल तभी पंजीकृत करें जब प्राप्त करने वाला सर्वर ईमेल में पहले से मौजूद समान authserv-id वाले Authentication-Results को हटा देता हो।
+Exchange मेलबॉक्स को छोड़कर सभी खातों पर लागू होता है।
+उदा.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>रिक्त स्थान और ; ( ) " \ वर्णों के बिना authserv-id दर्ज करें।</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ईमेल पता</value>
   </data>
@@ -989,10 +1043,10 @@
     <value>इस ईमेल के स्पूफ (प्रेषक जालसाजी) होने का खतरा है।</value>
   </data>
   <data name="DisplayWarningIfTheSenderHasNotImplementedDmarc" xml:space="preserve">
-    <value>यदि प्रेषक ने DMARC कार्यान्वित नहीं किया है, तो चेतावनी प्रदर्शित करें।</value>
+    <value>यदि प्रेषक ने DMARC कार्यान्वित नहीं किया है, तो चेतावनी प्रदर्शित करें। (अनुशंसित: अक्षम)</value>
   </data>
   <data name="WarnIfTheReceivedEmailIsAtRiskOfSpoofing" xml:space="preserve">
-    <value>चेतावनी दें कि क्या प्राप्त ईमेल को स्पूफिंग (प्रेषक जालसाजी) का खतरा है।</value>
+    <value>चेतावनी दें कि क्या प्राप्त ईमेल को स्पूफिंग (प्रेषक जालसाजी) का खतरा है। (अनुशंसित: सक्षम)</value>
   </data>
   <data name="VerifyEmailHeader" xml:space="preserve">
     <value>शीर्ष लेख सत्यापित करें</value>

@@ -66,6 +66,9 @@ namespace OutlookOkan.ViewModels
             ImportMailHeaderAnalysisExceptionAddressList = new RelayCommand(ImportMailHeaderAnalysisExceptionAddressFromCsv);
             ExportMailHeaderAnalysisExceptionAddressList = new RelayCommand(ExportMailHeaderAnalysisExceptionAddressToCsv);
 
+            ImportTrustedAuthservIdList = new RelayCommand(ImportTrustedAuthservIdFromCsv);
+            ExportTrustedAuthservIdList = new RelayCommand(ExportTrustedAuthservIdToCsv);
+
             ImportAutoDeleteRecipientsList = new RelayCommand(ImportAutoDeleteRecipientsFromCsv);
             ExportAutoDeleteRecipientsList = new RelayCommand(ExportAutoDeleteRecipientsToCsv);
 
@@ -94,6 +97,7 @@ namespace OutlookOkan.ViewModels
             LoadForceAutoChangeRecipientsToBccData();
             LoadAlertKeywordOfSubjectWhenOpeningMailsData();
             LoadMailHeaderAnalysisExceptionAddressData();
+            LoadTrustedAuthservIdData();
             LoadAutoDeleteRecipientsData();
             LoadAutoAddMessageData();
             LoadSecurityForReceivedMailData();
@@ -123,6 +127,7 @@ namespace OutlookOkan.ViewModels
                     SaveForceAutoChangeRecipientsToBccToCsv(),
                     SaveAlertKeywordOfSubjectWhenOpeningMailToCsv(),
                     SaveMailHeaderAnalysisExceptionAddressToCsv(),
+                    SaveTrustedAuthservIdToCsv(),
                     SaveAutoDeleteRecipientToCsv(),
                     SaveAutoAddMessageToCsv(),
                     SecurityForReceivedMailToCsv()
@@ -943,6 +948,7 @@ namespace OutlookOkan.ViewModels
             {
                 _isAttachmentsProhibited = value;
                 OnPropertyChanged(nameof(IsAttachmentsProhibited));
+                OnPropertyChanged(nameof(IsAttachmentsProhibitedToExternalRecipientsCheckBoxIsEnabled));
                 OnPropertyChanged(nameof(IsWarningWhenAttachedRealFileCheckBoxIsEnabled));
             }
         }
@@ -1007,6 +1013,8 @@ namespace OutlookOkan.ViewModels
         public bool IsWarningWhenEncryptedZipIsAttachedCheckBoxIsEnabled => !IsProhibitedWhenEncryptedZipIsAttached;
 
         public bool IsEnableAllAttachedFilesAreDetectEncryptedZipCheckBoxIsEnabled => IsWarningWhenEncryptedZipIsAttached || IsProhibitedWhenEncryptedZipIsAttached;
+
+        public bool IsAttachmentsProhibitedToExternalRecipientsCheckBoxIsEnabled => !IsAttachmentsProhibited;
 
         public bool IsWarningWhenAttachedRealFileCheckBoxIsEnabled => !IsAttachmentsProhibited;
 
@@ -1452,6 +1460,63 @@ namespace OutlookOkan.ViewModels
 
         #endregion
 
+        #region TrustedAuthservId
+
+        public ICommand ImportTrustedAuthservIdList { get; }
+        public ICommand ExportTrustedAuthservIdList { get; }
+
+        private void LoadTrustedAuthservIdData()
+        {
+            var trustedAuthservIds = CsvFileHandler.ReadCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv");
+            foreach (var data in trustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)))
+            {
+                TrustedAuthservIds.Add(data);
+            }
+        }
+
+        private async Task SaveTrustedAuthservIdToCsv()
+        {
+            var list = TrustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)).Cast<object>().ToList();
+            await Task.Run(() => CsvFileHandler.CreateOrReplaceCsv(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv", list));
+        }
+
+        private void ImportTrustedAuthservIdFromCsv()
+        {
+            try
+            {
+                var importData = CsvFileHandler.ImportCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap));
+                foreach (var data in importData.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)))
+                {
+                    TrustedAuthservIds.Add(data);
+                }
+
+                _ = MessageBox.Show(Properties.Resources.SuccessfulImport, Properties.Resources.AppName, MessageBoxButton.OK);
+            }
+            catch (Exception)
+            {
+                _ = MessageBox.Show(Properties.Resources.ImportFailed, Properties.Resources.AppName, MessageBoxButton.OK);
+            }
+        }
+
+        private void ExportTrustedAuthservIdToCsv()
+        {
+            var list = TrustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)).Cast<object>().ToList();
+            CsvFileHandler.ExportCsv(typeof(TrustedAuthservIdMap), list, "TrustedAuthservIdList.csv");
+        }
+
+        private ObservableCollection<TrustedAuthservId> _trustedAuthservIds = new ObservableCollection<TrustedAuthservId>();
+        public ObservableCollection<TrustedAuthservId> TrustedAuthservIds
+        {
+            get => _trustedAuthservIds;
+            set
+            {
+                _trustedAuthservIds = value;
+                OnPropertyChanged(nameof(TrustedAuthservIds));
+            }
+        }
+
+        #endregion
+
         #region AutoDeleteRecipient
 
         public ICommand ImportAutoDeleteRecipientsList { get; }
@@ -1533,6 +1598,8 @@ namespace OutlookOkan.ViewModels
             IsWarnBeforeOpeningAttachmentsThatContainMacros = _securityForReceivedMail[0].IsWarnBeforeOpeningAttachmentsThatContainMacros;
             IsShowWarningWhenSpoofingRisk = _securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             IsShowWarningWhenDmarcNotImplemented = _securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
+            IsExcludeInternalDomainWithoutAuthenticationResults = _securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
+            IsShowWarningWhenNoAuthenticationResults = _securityForReceivedMail[0].IsShowWarningWhenNoAuthenticationResults;
         }
 
         private async Task SecurityForReceivedMailToCsv()
@@ -1554,7 +1621,9 @@ namespace OutlookOkan.ViewModels
                     IsWarnOfficeFileWithMacroInTheZip = IsWarnOfficeFileWithMacroInTheZip,
                     IsWarnBeforeOpeningAttachmentsThatContainMacros = IsWarnBeforeOpeningAttachmentsThatContainMacros,
                     IsShowWarningWhenSpoofingRisk = IsShowWarningWhenSpoofingRisk,
-                    IsShowWarningWhenDmarcNotImplemented = IsShowWarningWhenDmarcNotImplemented
+                    IsShowWarningWhenDmarcNotImplemented = IsShowWarningWhenDmarcNotImplemented,
+                    IsExcludeInternalDomainWithoutAuthenticationResults = IsExcludeInternalDomainWithoutAuthenticationResults,
+                    IsShowWarningWhenNoAuthenticationResults = IsShowWarningWhenNoAuthenticationResults
                 }
             };
 
@@ -1574,6 +1643,7 @@ namespace OutlookOkan.ViewModels
                 OnPropertyChanged(nameof(IsEnableSecurityForReceivedMail));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpoofingRiskSettings));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpfAndDkimFailsSettings));
             }
         }
@@ -1600,6 +1670,7 @@ namespace OutlookOkan.ViewModels
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpoofingRiskSettings));
                 OnPropertyChanged(nameof(IsEnableIsShowWarningWhenSpfAndDkimFailsSettings));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
             }
         }
 
@@ -1717,6 +1788,7 @@ namespace OutlookOkan.ViewModels
 
                 OnPropertyChanged(nameof(IsShowWarningWhenSpoofingRisk));
                 OnPropertyChanged(nameof(IsEnablesShowWarningWhenDmarcNotImplementedSettings));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
 
                 OnPropertyChanged(nameof(IsShowWarningWhenSpfFails));
                 OnPropertyChanged(nameof(IsShowWarningWhenDkimFails));
@@ -1735,8 +1807,32 @@ namespace OutlookOkan.ViewModels
             }
         }
 
+        private bool _isExcludeInternalDomainWithoutAuthenticationResults;
+        public bool IsExcludeInternalDomainWithoutAuthenticationResults
+        {
+            get => _isExcludeInternalDomainWithoutAuthenticationResults;
+            set
+            {
+                _isExcludeInternalDomainWithoutAuthenticationResults = value;
+                OnPropertyChanged(nameof(IsExcludeInternalDomainWithoutAuthenticationResults));
+            }
+        }
+
+        private bool _isShowWarningWhenNoAuthenticationResults = true;
+        public bool IsShowWarningWhenNoAuthenticationResults
+        {
+            get => _isShowWarningWhenNoAuthenticationResults;
+            set
+            {
+                _isShowWarningWhenNoAuthenticationResults = value;
+                OnPropertyChanged(nameof(IsShowWarningWhenNoAuthenticationResults));
+                OnPropertyChanged(nameof(IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings));
+            }
+        }
+
         public bool IsEnableIsShowWarningWhenSpoofingRiskSettings => IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
         public bool IsEnablesShowWarningWhenDmarcNotImplementedSettings => IsShowWarningWhenSpoofingRisk && IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
+        public bool IsEnableIsExcludeInternalDomainWithoutAuthenticationResultsSettings => IsShowWarningWhenNoAuthenticationResults && IsEnablesShowWarningWhenDmarcNotImplementedSettings;
         public bool IsEnableIsShowWarningWhenSpfAndDkimFailsSettings => !IsShowWarningWhenSpoofingRisk && IsEnableMailHeaderAnalysis && IsEnableSecurityForReceivedMail;
 
         #endregion
@@ -1779,6 +1875,7 @@ namespace OutlookOkan.ViewModels
             IsShowConfirmationAtSendTaskRequest = _generalSetting[0].IsShowConfirmationAtSendTaskRequest;
             IsAutoCheckAttachments = _generalSetting[0].IsAutoCheckAttachments;
             IsCheckKeywordAndRecipientsIncludeSubject = _generalSetting[0].IsCheckKeywordAndRecipientsIncludeSubject;
+            IsAttachmentsProhibitedToExternalRecipients = _generalSetting[0].IsAttachmentsProhibitedToExternalRecipients;
 
             if (_generalSetting[0].LanguageCode is null) return;
 
@@ -1829,7 +1926,8 @@ namespace OutlookOkan.ViewModels
                     IsCheckNameAndDomainsFromSubject =IsCheckNameAndDomainsFromSubject,
                     IsShowConfirmationAtSendTaskRequest = IsShowConfirmationAtSendTaskRequest,
                     IsAutoCheckAttachments = IsAutoCheckAttachments,
-                    IsCheckKeywordAndRecipientsIncludeSubject = IsCheckKeywordAndRecipientsIncludeSubject
+                    IsCheckKeywordAndRecipientsIncludeSubject = IsCheckKeywordAndRecipientsIncludeSubject,
+                    IsAttachmentsProhibitedToExternalRecipients = IsAttachmentsProhibitedToExternalRecipients
                 }
             };
 
@@ -2134,6 +2232,17 @@ namespace OutlookOkan.ViewModels
             {
                 _isCheckKeywordAndRecipientsIncludeSubject = value;
                 OnPropertyChanged(nameof(IsCheckKeywordAndRecipientsIncludeSubject));
+            }
+        }
+
+        private bool _isAttachmentsProhibitedToExternalRecipients;
+        public bool IsAttachmentsProhibitedToExternalRecipients
+        {
+            get => _isAttachmentsProhibitedToExternalRecipients;
+            set
+            {
+                _isAttachmentsProhibitedToExternalRecipients = value;
+                OnPropertyChanged(nameof(IsAttachmentsProhibitedToExternalRecipients));
             }
         }
 
