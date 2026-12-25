@@ -128,6 +128,831 @@ namespace OutlookOkanTest
             Assert.AreEqual("FAIL", result);
         }
 
+        private static string Header(params string[] lines)
+        {
+            return string.Join("\r\n", lines) + "\r\n";
+        }
+
+        private static string InvokeDetermineDmarcResult(Dictionary<string, string> result)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
+            return (string)privateType.InvokeStatic("DetermineDmarcResult", new object[] { result["SPF"], result["SPF Alignment"], result["DKIM"], result["DKIM Alignment"] });
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_ExchangeOnline形式の認証結果を読み取る()
+        {
+            var header = Header(
+                "Received: from OS0PR01MB0000.jpnprd01.prod.outlook.com (::1) by OS0PR01MB0001.jpnprd01.prod.outlook.com with HTTPS; Thu, 15 Oct 2026 01:08:46 +0000",
+                "ARC-Authentication-Results: i=2; mx.microsoft.com 1; spf=fail (sender ip is",
+                " 198.51.100.99) smtp.mailfrom=other.example; dkim=pass (signature was verified)",
+                " header.d=other.example; arc=none",
+                "Authentication-Results: mx.microsoft.com 1; spf=pass (sender IP is",
+                " 192.0.2.10) smtp.mailfrom=sender.example; dkim=pass (signature was verified)",
+                " header.d=sender.example;dmarc=pass action=none",
+                " header.from=sender.example;compauth=pass reason=100",
+                "Received-SPF: Pass (protection.outlook.com: domain of sender.example",
+                " designates 192.0.2.10 as permitted sender)",
+                " receiver=protection.outlook.com; client-ip=192.0.2.10;",
+                " helo=mail.sender.example; pr=C",
+                "Received: from mail.sender.example (192.0.2.10) by OS0PEPF0000.mail.protection.outlook.com (10.167.240.38) with Microsoft SMTP Server; Thu, 15 Oct 2026 01:08:45 +0000",
+                "Authentication-Results-Original: mail.sender.example; dkim=fail header.d=sender.example",
+                "DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=sender.example; s=s1; h=from:to:subject; bh=AAAA; b=BBBB",
+                "From: \"Sender\" <user@sender.example>",
+                "To: <me@example.jp>",
+                "Return-Path: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("sender.example", result["From Domain"]);
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("192.0.2.10", result["SPF IP"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("sender.example", result["DKIM Domain"]);
+            Assert.AreEqual("PASS", result["DKIM Alignment"]);
+            Assert.AreEqual("PASS", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_authservIdの無いExchangeOnline形式の認証結果を読み取る()
+        {
+            var header = Header(
+                "Authentication-Results: spf=softfail (sender IP is 198.51.100.7)",
+                " smtp.mailfrom=sender.example; dkim=none (message not signed)",
+                " header.d=none;dmarc=fail action=none header.from=sender.example;compauth=fail",
+                " reason=001",
+                "Received-SPF: SoftFail (protection.outlook.com: domain of transitioning",
+                " sender.example discourages use of 198.51.100.7 as permitted sender)",
+                "From: <user@sender.example>",
+                "Return-Path: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("SOFTFAIL", result["SPF"]);
+            Assert.AreEqual("198.51.100.7", result["SPF IP"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DKIM Domain"]);
+            Assert.AreEqual("NONE", result["DKIM Alignment"]);
+            Assert.AreEqual("FAIL", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_Gmail形式の認証結果を読み取る()
+        {
+            var header = Header(
+                "Delivered-To: me@example.jp",
+                "Received: by 2002:a05:7022:fe0b:b0:17e:f1a2:8c92 with SMTP id vc11csp6498958dlb; Mon, 19 Oct 2026 20:08:12 -0700 (PDT)",
+                "ARC-Authentication-Results: i=1; mx.google.com;",
+                "       dkim=pass header.i=@other.example header.s=s1 header.b=AbCdEfGh;",
+                "       spf=pass (google.com: domain of bounce@other.example designates 198.51.100.5 as permitted sender) smtp.mailfrom=bounce@other.example;",
+                "       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=other.example",
+                "Return-Path: <info@return.mail.sender.example>",
+                "Received: from mta011.sender.example (mta011.sender.example. [203.0.113.37])",
+                "        by mx.google.com with ESMTPS id d9443c01a7336-2ea151921d0si41216875ad.150.2026.10.19.20.08.11",
+                "        for <me@example.jp>; Mon, 19 Oct 2026 20:08:12 -0700 (PDT)",
+                "Received-SPF: pass (google.com: domain of info@return.mail.sender.example designates 203.0.113.37 as permitted sender) client-ip=203.0.113.37;",
+                "Authentication-Results: mx.google.com;",
+                "       dkim=pass header.i=@mail.sender.example header.s=s1738226124176 header.b=KgB6JuYi;",
+                "       spf=pass (google.com: domain of info@return.mail.sender.example designates 203.0.113.37 as permitted sender) smtp.mailfrom=info@return.mail.sender.example;",
+                "       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=mail.sender.example",
+                "DKIM-Signature: v=1; a=rsa-sha256;c=relaxed/relaxed;",
+                "   d=mail.sender.example; s=s1738226124176; t=1792465690;",
+                "   h=to:from:date:subject; bh=AAAA; b=BBBB",
+                "To: me@example.jp",
+                "From: =?UTF-8?B?44Gu44KJ44Gt44GT?=",
+                " <info@mail.sender.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("info@mail.sender.example", result["From Address"]);
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("203.0.113.37", result["SPF IP"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("mail.sender.example", result["DKIM Domain"]);
+            Assert.AreEqual("PASS", result["DKIM Alignment"]);
+            Assert.AreEqual("PASS", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_Authentication_Results内のspfを読み取る_Received_SPFが無い環境()
+        {
+            var header = Header(
+                "Return-Path: <user@sender.example>",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mail.example.jp (Postfix) with ESMTPS id 4A1B2C3D for <me@example.jp>; Thu, 15 Oct 2026 10:08:10 +0900 (JST)",
+                "Authentication-Results: mail.example.jp;",
+                "\tdkim=pass header.d=sender.example header.s=selector header.b=XXXXXXXX;",
+                "\tspf=pass (mail.example.jp: domain of user@sender.example",
+                "\tdesignates 192.0.2.1 as permitted sender) smtp.mailfrom=user@sender.example;",
+                "\tdmarc=pass (policy=quarantine) header.from=sender.example",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("192.0.2.1", result["SPF IP"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("PASS", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_SPFのみの送信元はAuthentication_ResultsのspfでDMARC独自判定がPASSになる()
+        {
+            var header = Header(
+                "Return-Path: <user@sender.example>",
+                "Authentication-Results: mail.example.jp;",
+                "\tspf=pass (mail.example.jp: domain of user@sender.example designates 192.0.2.1 as permitted sender) smtp.mailfrom=user@sender.example;",
+                "\tdmarc=none header.from=sender.example",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+            Assert.AreEqual("PASS", InvokeDetermineDmarcResult(result));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_key_value形式のReceived_SPFを読み取る()
+        {
+            var header = Header(
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=198.51.100.20; helo=mail.sender.example; envelope-from=bounce@sender.example; receiver=<UNKNOWN>",
+                "Received: from mail.sender.example (mail.sender.example [198.51.100.20]) by mail.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: Sender <info@sender.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("198.51.100.20", result["SPF IP"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_Received_SPFのみの場合はReturn_PathよりもSPFで検証したドメインでアライメントを判定する()
+        {
+            var header = Header(
+                "Received-SPF: Pass (protection.outlook.com: domain of evil.example designates 203.0.113.66 as permitted sender) receiver=protection.outlook.com; client-ip=203.0.113.66; helo=mail.evil.example;",
+                "From: <ceo@bank.example>",
+                "Return-Path: <bounce@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("203.0.113.66", result["SPF IP"]);
+            Assert.AreEqual("bank.example", result["ReturnPath Domain"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_SoftFailのReceived_SPFをNONEにしない()
+        {
+            var header = Header(
+                "Received-SPF: SoftFail (protection.outlook.com: domain of transitioning",
+                " sender.example discourages use of 2001:db8:1::25 as permitted sender)",
+                "From: user@sender.example",
+                "Return-Path: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("SOFTFAIL", result["SPF"]);
+            Assert.AreEqual("2001:db8:1::25", result["SPF IP"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_ARC_Authentication_ResultsとAuthentication_Results_Originalは使わない()
+        {
+            var header = Header(
+                "ARC-Authentication-Results: i=1; mx.example.jp; spf=pass smtp.mailfrom=sender.example; dkim=pass header.d=sender.example; dmarc=pass header.from=sender.example",
+                "Authentication-Results-Original: mail.sender.example; spf=pass smtp.mailfrom=sender.example; dkim=pass header.d=sender.example; dmarc=pass header.from=sender.example",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["SPF"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_最上位と異なるauthservIdの偽造された認証結果は使わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=fail smtp.mailfrom=evil.example; dmarc=fail header.from=bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Authentication-Results: mx.bank.example; spf=pass smtp.mailfrom=bank.example; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+                "From: <ceo@bank.example>",
+                "Return-Path: <bounce@evil.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("FAIL", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_受信サーバーの結果に無い方式を偽造ヘッダで補わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=evil.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Authentication-Results: evil.example; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+            Assert.AreEqual("FAIL", InvokeDetermineDmarcResult(result));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_受信サーバーのReceivedより下にある同じauthservIdの認証結果は使わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=evil.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Authentication-Results: mx.example.jp; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_認証結果にspfが無い場合は受信サーバーのReceived_SPFを使う()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; dkim=pass header.d=sender.example",
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1; helo=mail.sender.example; envelope-from=user@sender.example; receiver=mx.example.jp",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mx.example.jp (Postfix) with ESMTPS id 4A1B2C3D",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("192.0.2.1", result["SPF IP"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_受信サーバーのReceivedより下にある偽造されたReceived_SPFは使わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; dkim=none",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example",
+                "From: <ceo@bank.example>",
+                "Return-Path: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["SPF"]);
+            Assert.AreEqual("FAIL", InvokeDetermineDmarcResult(result));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_Received_SPFだけを付与する受信サーバーの下に偽造された認証結果は使わない()
+        {
+            var header = Header(
+                "Received-SPF: Fail (mx.example.jp: domain of victim.example does not designate 203.0.113.66 as permitted sender) receiver=mx.example.jp; client-ip=203.0.113.66; helo=mail.evil.example;",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "Authentication-Results: x; spf=pass smtp.mailfrom=victim.example; dkim=pass header.d=victim.example; dmarc=pass header.from=victim.example",
+                "From: <ceo@victim.example>",
+                "Return-Path: <ceo@victim.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("203.0.113.66", result["SPF IP"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_末尾に付与された受信サーバーの認証結果は上に偽造されたReceived_SPFがあっても信頼する()
+        {
+            var header = Header(
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mail.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@victim.example",
+                "Received: from forged.example by forged.example with SMTP",
+                "From: <ceo@victim.example>",
+                "Subject: test",
+                "Authentication-Results: mail.example.jp;",
+                "\tspf=fail (mail.example.jp: domain of bounce@evil.example does not designate 203.0.113.66 as permitted sender) smtp.mailfrom=bounce@evil.example;",
+                "\tdkim=none;",
+                "\tdmarc=fail (policy=reject) header.from=victim.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("203.0.113.66", result["SPF IP"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("FAIL", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_認証結果にspfが無くても受信サーバーのReceivedより下にあるReceived_SPFは使わない()
+        {
+            var header = Header(
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mail.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@victim.example",
+                "From: <ceo@victim.example>",
+                "Authentication-Results: mail.example.jp; dkim=none; dmarc=none header.from=victim.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["SPF"]);
+            Assert.AreEqual("FAIL", InvokeDetermineDmarcResult(result));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_同じauthservIdの複数の認証結果は方式ごとに上位のものを使う()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; dmarc=fail (p=reject dis=none) header.from=sender.example",
+                "Authentication-Results: mx.example.jp; dkim=pass (2048-bit key; unprotected) header.d=sender.example header.i=@sender.example header.b=\"abcd\"",
+                "Authentication-Results: mx.example.jp; dmarc=pass header.from=sender.example",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["DMARC"]);
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("sender.example", result["DKIM Domain"]);
+            Assert.AreEqual("PASS", result["DKIM Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_DKIMアライメントは検証に成功した署名のドメインで判定する()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; dkim=pass header.d=evil.example; dkim=fail (bad signature) header.d=bank.example; spf=pass smtp.mailfrom=evil.example",
+                "DKIM-Signature: v=1; a=rsa-sha256; d=evil.example; s=s1; h=from; bh=AAAA; b=BBBB",
+                "DKIM-Signature: v=1; a=rsa-sha256; d=bank.example; s=s1; h=from; bh=AAAA; b=CCCC",
+                "From: <ceo@bank.example>",
+                "Return-Path: <bounce@evil.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("evil.example, bank.example", result["DKIM Domain"]);
+            Assert.AreEqual("FAIL", result["DKIM Alignment"]);
+            Assert.AreEqual("FAIL", InvokeDetermineDmarcResult(result));
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_検証結果の無いDKIM_Signatureだけではアライメントを成功にしない()
+        {
+            var header = Header(
+                "DKIM-Signature: v=1; a=rsa-sha256; d=e; s=s1; h=from; bh=AAAA; b=BBBB",
+                "DKIM-Signature: v=1; a=rsa-sha256; d=bank.example; s=s1; h=from; bh=AAAA; b=CCCC",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DKIM Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("example.com", "example.com", "PASS")]
+        [DataRow("mail.example.com", "example.com", "PASS")]
+        [DataRow("example.com", "news.example.com", "PASS")]
+        [DataRow("nk.example", "bank.example", "FAIL")]
+        [DataRow("bank.example", "nk.example", "FAIL")]
+        [DataRow("example.com.evil.example", "example.com", "FAIL")]
+        [DataRow("bounce.example.com", "news.example.com", "FAIL")]
+        public void ヘッダ解析_アライメントはドメインの一致またはサブドメインで判定する(string dkimDomain, string fromDomain, string expected)
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; dkim=pass header.d=" + dkimDomain,
+                "From: <user@" + fromDomain + ">");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual(expected, result["DKIM Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_表示名の中のアドレスではなく山括弧内のアドレスを差出人とする()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=evil.example",
+                "From: \"<ceo@bank.example>\" <attacker@evil.example>",
+                "Return-Path: <bounce@evil.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("attacker@evil.example", result["From Address"]);
+            Assert.AreEqual("evil.example", result["From Domain"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("From: user@sender.example (Sender Name)")]
+        [DataRow("From: user(note with spaces)@sender.example")]
+        [DataRow("From: \"Sender\" <user@sender.example> (comment with spaces)")]
+        public void ヘッダ解析_コメント付きのFromからアドレスを取り出す(string fromLine)
+        {
+            var header = Header(fromLine);
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("user@sender.example", result["From Address"]);
+            Assert.AreEqual("sender.example", result["From Domain"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_表示名にカンマや記号を含むFromからアドレスを取り出す()
+        {
+            var header = Header("From: \"Doe, John (Sales) <sales@other.example>\" <john@sender.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("john@sender.example", result["From Address"]);
+            Assert.AreEqual("sender.example", result["From Domain"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("From: a@sender.example, b@other.example")]
+        [DataRow("From: A <a@sender.example>, B <b@other.example>")]
+        [DataRow("From: Sender user@sender.example")]
+        [DataRow("From: \"Sender <user@sender.example>")]
+        [DataRow("From: <>")]
+        [DataRow("From: undisclosed")]
+        [DataRow("To: me@example.jp")]
+        [DataRow("From: a@sender.example\r\nFrom: b@other.example")]
+        [DataRow("From: <attacker@evil.example> <allowed@bank.example>")]
+        [DataRow("From: Sender <user@sender.example> trailing")]
+        [DataRow("From: user@sender.example>")]
+        [DataRow("From: <ceo@bank.example,attacker@evil.example>")]
+        [DataRow("From: ceo@bank.example;attacker@evil.example")]
+        [DataRow("From: ceo@bank.example@evil.example")]
+        [DataRow("From: CEO <ceo@bank.example@evil.example>")]
+        [DataRow("From: attacker@evil.example; <allowed@bank.example>")]
+        public void ヘッダ解析_解析できないFromは差出人をNONEにする(string fromLines)
+        {
+            var header = Header(fromLines, "Subject: test");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["From Address"]);
+            Assert.AreEqual("NONE", result["From Domain"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_mbox形式のFrom行はFromヘッダとして扱わない()
+        {
+            var header = Header(
+                "From bounce@other.example Thu Oct 15 10:08:10 2026",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("user@sender.example", result["From Address"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_空のReturn_Pathでもsmtp_mailfromでSPFアライメントを判定する()
+        {
+            var header = Header(
+                "Return-Path: <>",
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=bounce@sender.example",
+                "From: user@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["ReturnPath Domain"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_HELOのSPF結果ではなくMAIL_FROMのSPF結果を使う()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.helo=mail.evil.example; spf=fail smtp.mailfrom=bounce@evil.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>",
+                "Return-Path: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_同じauthservIdの下位の認証結果のSPFで上位のSPFを上書きしない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=fail",
+                "Authentication-Results: mx.example.jp; spf=pass smtp.mailfrom=sender.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@sender.example>",
+                "Return-Path: <bounce@evil.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Return-Path: <>")]
+        [DataRow("Return-Path: <> (bounce)")]
+        [DataRow("Return-Path: < >")]
+        public void ヘッダ解析_差出人が空のメールはHELOのSPF結果を使う(string returnPathLine)
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass smtp.helo=mail.sender.example; dkim=none",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <postmaster@sender.example>",
+                returnPathLine);
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_コメント付きのReturn_Pathからドメインを取り出す()
+        {
+            var header = Header(
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1",
+                "From: info@sender.example",
+                "Return-Path: <bounce@sender.example> (bounce)");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("sender.example", result["ReturnPath Domain"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Received-SPF: Pass (helo) identity=helo; client-ip=192.0.2.1; helo=mail.sender.example; envelope-from=\"\"")]
+        [DataRow("Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=192.0.2.1; helo=mail.sender.example; envelope-from=<>")]
+        public void ヘッダ解析_差出人が空のメールはReceived_SPFのHELOのドメインでSPFアライメントを判定する(string receivedSpf)
+        {
+            var header = Header(
+                "Return-Path: <>",
+                receivedSpf,
+                "From: postmaster@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_HELOを検証したReceived_SPFはenvelope_fromではなくHELOのドメインでSPFアライメントを判定する()
+        {
+            var header = Header(
+                "Return-Path: <>",
+                "Received-SPF: Pass (helo) identity=helo; client-ip=203.0.113.66; helo=mail.evil.example; envelope-from=ceo@bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_HELOを検証したReceived_SPFは使わない()
+        {
+            var header = Header(
+                "Received-SPF: Pass (helo) identity=helo; client-ip=203.0.113.66; helo=mail.evil.example; envelope-from=ceo@bank.example",
+                "Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=203.0.113.66; helo=mail.evil.example; envelope-from=ceo@bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_受信サーバーのReceived_SPFがHELOだけの場合は下位のReceived_SPFを使わない()
+        {
+            var header = Header(
+                "Received-SPF: Pass (helo) identity=helo; client-ip=203.0.113.66; helo=mail.evil.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=ceo@bank.example",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["SPF"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; helo=\"x;envelope-from=ceo@bank.example\"; envelope-from=bounce@evil.example")]
+        [DataRow("Received-SPF: Pass (envelope-from=ceo@bank.example) identity=mailfrom; client-ip=203.0.113.66; envelope-from=bounce@evil.example")]
+        public void ヘッダ解析_Received_SPFの引用符やコメントの中のenvelope_fromは使わない(string receivedSpf)
+        {
+            var header = Header(
+                receivedSpf,
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_Received_SPFの引用符付きの値を読み取る()
+        {
+            var header = Header(
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=198.51.100.20; envelope-from=\"bounce@sender.example\"; receiver=mx.example.jp",
+                "From: info@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_認証結果の引用符内のエスケープされた引用符で値を区切らない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass reason=\"x \\\" smtp.mailfrom=bank.example \\\" y\" smtp.mailfrom=bounce@evil.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("smtp.mailfrom=\"\\\"two words\\\"@sender.example\"")]
+        [DataRow("smtp.mailfrom=\"bounce\"@sender.example")]
+        public void ヘッダ解析_認証結果の引用符付きのローカル部を含むアドレスを読み取る(string mailFrom)
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass " + mailFrom,
+                "From: info@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("spf=pass smtp.mailfrom=\"client-ip=192.0.2.99@evil.example\"")]
+        [DataRow("spf=pass (mx.example.jp: domain of \"designates 192.0.2.99 as\"@evil.example designates 203.0.113.66 as permitted sender) smtp.mailfrom=evil.example")]
+        [DataRow("spf=pass (mx.example.jp: domain of designates192.0.2.99@evil.example designates 203.0.113.66 as permitted sender) smtp.mailfrom=evil.example")]
+        public void ヘッダ解析_送信者が決められる文字列の中のIPはSPFのIPとして使わない(string spfResult)
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; " + spfResult,
+                "Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=203.0.113.66; envelope-from=bounce@evil.example; receiver=mx.example.jp",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: info@evil.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("203.0.113.66", result["SPF IP"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("Received-SPF: pass (mx.example.jp: domain of \"ceo@bank.example anything\"@evil.example designates 203.0.113.66 as permitted sender) client-ip=203.0.113.66;")]
+        [DataRow("Received-SPF: pass (mx.example.jp: domain of \"ceo@bank.example \\\" x\"@evil.example designates 203.0.113.66 as permitted sender) client-ip=203.0.113.66;")]
+        public void ヘッダ解析_Received_SPFの説明文で引用されたローカル部の中のドメインをSPFのドメインにしない(string receivedSpf)
+        {
+            var header = Header(
+                receivedSpf,
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_認証結果にsmtp_mailfromが無い場合は説明文の検証ドメインでSPFアライメントを判定する()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=pass (mx.example.jp: domain of bounce@evil.example designates 203.0.113.66 as permitted sender)",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>",
+                "Return-Path: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("FAIL", result["SPF Alignment"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("\"mx.example.jp primary\"", "\"mx.example.jp forged\"")]
+        [DataRow("\"id=x\"", "\"id=y\"")]
+        public void ヘッダ解析_引用符付きのauthservIdは引用符の中の全体で比較する(string trustedAuthservId, string otherAuthservId)
+        {
+            var header = Header(
+                "Authentication-Results: " + trustedAuthservId + "; spf=pass smtp.mailfrom=sender.example",
+                "Authentication-Results: " + otherAuthservId + "; dkim=pass header.d=bank.example; dmarc=pass header.from=bank.example",
+                "Received: from mail.evil.example (mail.evil.example [203.0.113.66]) by mx.example.jp with ESMTP id 4A1B2C3D",
+                "From: <ceo@bank.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_バージョン1の方式名の認証結果を読み取りほかのバージョンは使わない()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf/2=fail smtp.mailfrom=other.example; spf/1=pass smtp.mailfrom=sender.example; dkim / 1 = pass header.d=sender.example; dmarc/1=pass header.from=sender.example",
+                "From: info@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("PASS", result["SPF"]);
+            Assert.AreEqual("PASS", result["SPF Alignment"]);
+            Assert.AreEqual("PASS", result["DKIM"]);
+            Assert.AreEqual("PASS", result["DMARC"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_認証結果にIPが無い場合は受信サーバーのReceived_SPFのIPを使う()
+        {
+            var header = Header(
+                "Authentication-Results: mx.example.jp; spf=fail smtp.mailfrom=sender.example",
+                "Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=192.0.2.1; helo=mail.sender.example; envelope-from=bounce@sender.example; receiver=mx.example.jp",
+                "Received: from mail.sender.example (mail.sender.example [192.0.2.1]) by mx.example.jp (Postfix) with ESMTP id 4A1B2C3D",
+                "From: info@sender.example");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("FAIL", result["SPF"]);
+            Assert.AreEqual("192.0.2.1", result["SPF IP"]);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_表示名が山括弧の外にあるアドレスでも山括弧内のアドレスを差出人とする()
+        {
+            var header = Header("From: user@sender.example <user@sender.example>");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("user@sender.example", result["From Address"]);
+        }
+
+        [DataTestMethod, TestCategory("MailHeaderHandler")]
+        [DataRow("SOFTFAIL", "PASS", "PASS", "PASS", "PASS")]
+        [DataRow("PASS", "PASS", "NEUTRAL", "FAIL", "PASS")]
+        [DataRow("TEMPERROR", "PASS", "POLICY", "PASS", "FAIL")]
+        [DataRow("SOFTFAIL", "PASS", "NONE", "NONE", "FAIL")]
+        [DataRow("PASS", "NONE", "PASS", "PASS", "PASS")]
+        public void DMARC独自判定_PASS以外の結果はFAILとして判定する(string spf, string spfAlignment, string dkim, string dkimAlignment, string expected)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.MailHeaderHandler");
+            var result = (string)privateType.InvokeStatic("DetermineDmarcResult", new object[] { spf, spfAlignment, dkim, dkimAlignment });
+            Assert.AreEqual(expected, result);
+        }
+
+        [TestMethod, TestCategory("MailHeaderHandler")]
+        public void ヘッダ解析_authservIdが結果の間に繰り返される形式でも読み取る()
+        {
+            var header = Header(
+                "Authentication-Results: example.jp; dkim=none (message not signed)",
+                " header.d=none;example.jp; dmarc=none action=none header.from=example.jp;",
+                "From: user@example.jp");
+
+            var result = InvokeValidateEmailHeader(header);
+
+            Assert.AreEqual("NONE", result["SPF"]);
+            Assert.AreEqual("NONE", result["DKIM"]);
+            Assert.AreEqual("NONE", result["DKIM Domain"]);
+            Assert.AreEqual("NONE", result["DKIM Alignment"]);
+            Assert.AreEqual("NONE", result["DMARC"]);
+        }
+
         #endregion
 
         #region MakeEmbeddedAttachmentsList

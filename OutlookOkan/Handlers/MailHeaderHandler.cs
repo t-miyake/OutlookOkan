@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace OutlookOkan.Handlers
@@ -10,6 +11,14 @@ namespace OutlookOkan.Handlers
     /// </summary>
     internal static class MailHeaderHandler
     {
+        private static readonly Regex MethodResultRegex = new Regex(@"^\s*(?<method>[A-Za-z0-9_-]+)(?:\s*/\s*1(?!\d))?\s*=\s*(?<result>[A-Za-z0-9_-]+)", RegexOptions.Compiled);
+        private static readonly Regex SpfIpRegex = new Regex(@"(?:sender IP is|designates?|use of)\s+(?<ip>\d{1,3}(?:\.\d{1,3}){3}|[0-9A-Fa-f]*:[0-9A-Fa-f:.]+)(?![\w.:@-])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex ReceivedSpfResultRegex = new Regex(@"^\s*(?<result>pass|fail|softfail|neutral|none|temperror|permerror)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex ReceivedSpfDomainRegex = new Regex(@"\bdomain of (?:transitioning )?(?<domain>[^\s()]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex KeyValueRegex = new Regex(@"""(?:[^""\\]|\\.)*""|(?<![A-Za-z0-9_.-])(?<key>[A-Za-z0-9_.-]+)\s*=\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""(?<domain>@[^\s;""]+)?|(?<token>[^\s;""]+))", RegexOptions.Compiled);
+        private static readonly Regex AuthservIdTokenRegex = new Regex(@"^\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""|(?<token>[^\s""]+))", RegexOptions.Compiled);
+        private const char CommentMask = '\u0001';
+
         /// <summary>
         /// メールヘッダを解析し、SPF、DKIM、DMARCなどの検証結果を返す
         /// </summary>
@@ -17,6 +26,11 @@ namespace OutlookOkan.Handlers
         /// <returns>解析結果</returns>
         internal static Dictionary<string, string> ValidateEmailHeader(string emailHeader)
         {
+            if (string.IsNullOrEmpty(emailHeader))
+            {
+                return null;
+            }
+
             var results = new Dictionary<string, string>
             {
                 ["From Domain"] = "NONE",
@@ -32,97 +46,96 @@ namespace OutlookOkan.Handlers
                 ["Internal"] = "FALSE"
             };
 
-            if (string.IsNullOrEmpty(emailHeader))
-            {
-                return null;
-            }
-
             if (IsInternalMail(emailHeader))
             {
                 results["Internal"] = "TRUE";
             }
 
-            var fromDomain = string.Empty;
-            var fromRegex = new Regex(@"^From:\s*.*(?:\r?\n\s+.*)*", RegexOptions.IgnoreCase | RegexOptions.Multiline);
-            var fromMatch = fromRegex.Match(emailHeader);
-            if (fromMatch.Success)
+            var fields = ParseHeaderFields(emailHeader);
+
+            var fromAddress = ExtractFromAddress(fields);
+            var fromDomain = DomainOf(fromAddress);
+            if (fromDomain != null)
             {
-                var fromHeader = fromMatch.Value;
-                var domainRegex = new Regex(@"<.*?@(?<domain>[^\s>]+)>", RegexOptions.IgnoreCase);
-                var domainMatch = domainRegex.Match(fromHeader);
-
-                if (!domainMatch.Success)
-                {
-                    var alternativeDomainRegex = new Regex(@"[^<\s]+@(?<domain>[^\s>]+)", RegexOptions.IgnoreCase);
-                    domainMatch = alternativeDomainRegex.Match(fromHeader);
-                }
-
-                fromDomain = domainMatch.Success ? domainMatch.Groups["domain"].Value : string.Empty;
+                results["From Address"] = fromAddress;
                 results["From Domain"] = fromDomain;
-
-                //Fromヘッダから完全なメールアドレスを抽出する。(ヘッダ解析警告の例外アドレス判定に使用)
-                var addressMatch = new Regex(@"[^<>\s""']+@[^<>\s""']+", RegexOptions.IgnoreCase).Match(fromHeader);
-                if (addressMatch.Success)
-                {
-                    results["From Address"] = addressMatch.Value.Trim();
-                }
             }
 
-            // SPF検証
-            var spfRegex = new Regex(@"Received-SPF:\s*(?<result>pass|fail|softfail|neutral|temperror|permerror|none).*\b(does\s+not\s+)?designate[s]?\s+(?<ip>[^ ]+)\s+as", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            var spfMatch = spfRegex.Match(emailHeader);
-            if (spfMatch.Success)
+            var returnPath = FirstValue(fields, "Return-Path") is string returnPathValue ? StripComments(returnPathValue) : null;
+            var returnPathDomain = DomainOf(returnPath);
+            if (returnPathDomain != null)
             {
-                results["SPF"] = spfMatch.Groups["result"].Value.ToUpper();
-                results["SPF IP"] = spfMatch.Groups["ip"].Value;
+                results["ReturnPath Domain"] = returnPathDomain;
+            }
+
+            // 差出人(MAIL FROM)が空のメールでは、HELO の検証結果が MAIL FROM の検証結果になる。(RFC 7208 2.4)
+            var isNullReversePath = returnPath != null && Regex.IsMatch(returnPath, @"^\s*<\s*>\s*$");
+
+            var trustedResults = GetTrustedAuthenticationResults(fields, out var trustedRangeStart, out var trustedRangeEnd);
+
+            // SPF検証
+            var spfDomain = returnPathDomain;
+            var spf = FindMailFromSpfResult(trustedResults, isNullReversePath);
+            if (spf != null)
+            {
+                results["SPF"] = spf.Result;
+                // Authentication-Results に IP が無い場合は、受信サーバーの Received-SPF から補う。(表示用)
+                results["SPF IP"] = ExtractSpfIp(spf.RawText) ?? ExtractSpfIp(FindReceiverReceivedSpf(fields, true, trustedRangeStart, trustedRangeEnd, isNullReversePath)) ?? "NONE";
+                spfDomain = DomainOf(spf.GetProperty("smtp.mailfrom")) ?? (isNullReversePath ? DomainOf(spf.GetProperty("smtp.helo")) : null) ?? DescribedSpfDomain(spf.RawText) ?? returnPathDomain;
+            }
+            else
+            {
+                var receivedSpf = FindReceiverReceivedSpf(fields, trustedResults.Count != 0, trustedRangeStart, trustedRangeEnd, isNullReversePath);
+                var receivedSpfMatch = receivedSpf is null ? Match.Empty : ReceivedSpfResultRegex.Match(receivedSpf);
+                if (receivedSpfMatch.Success)
+                {
+                    results["SPF"] = receivedSpfMatch.Groups["result"].Value.ToUpperInvariant();
+                    results["SPF IP"] = ExtractSpfIp(receivedSpf) ?? "NONE";
+                    var envelopeFrom = GetPropertyValue(receivedSpf, "envelope-from")?.Trim();
+
+                    // HELO を検証した結果と、差出人(MAIL FROM)が空のメールの結果は、HELO のドメインを検証したもの。(RFC 7208 2.4)
+                    var isHeloDomainResult = "helo".Equals(GetPropertyValue(receivedSpf, "identity"), StringComparison.OrdinalIgnoreCase) || envelopeFrom == "" || envelopeFrom == "<>";
+                    spfDomain = isHeloDomainResult
+                        ? DomainOf(GetPropertyValue(receivedSpf, "helo"))
+                        : DomainOf(envelopeFrom) ?? DescribedSpfDomain(receivedSpf) ?? returnPathDomain;
+                }
             }
 
             // SPFアライメント検証
-            var returnPathRegex = new Regex(@"Return-Path:\s*.*@(?<domain>[^\s>]+)");
-            var returnPathMatch = returnPathRegex.Match(emailHeader);
-            if (returnPathMatch.Success && fromDomain != string.Empty)
+            if (spfDomain != null && fromDomain != null)
             {
-                var returnPathDomain = returnPathMatch.Groups["domain"].Value;
-                results["ReturnPath Domain"] = returnPathDomain;
-                results["SPF Alignment"] = returnPathDomain.Equals(fromDomain, StringComparison.OrdinalIgnoreCase) || returnPathDomain.ToLower().Contains(fromDomain.ToLower()) || fromDomain.ToLower().Contains(returnPathDomain.ToLower()) ? "PASS" : "FAIL";
+                results["SPF Alignment"] = IsAligned(spfDomain, fromDomain) ? "PASS" : "FAIL";
             }
 
             // DKIM検証
-            var dkimRegex = new Regex(@"Authentication-Results:.*?dkim=(?<result>pass|policy|fail|softfail|hardfail|neutral|temperror|permerror|none).*?header.d=(?<domain>[^(;| )]+)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            var dkimMatch = dkimRegex.Match(emailHeader);
-            if (dkimMatch.Success)
+            var dkimResults = FirstMethodResults(trustedResults, "dkim");
+            if (dkimResults.Count != 0)
             {
-                results["DKIM"] = dkimMatch.Groups["result"].Value.ToUpper();
-            }
+                var passedDkimDomains = dkimResults.Where(x => x.Result == "PASS").Select(DkimDomainOf).ToList();
+                results["DKIM"] = passedDkimDomains.Count != 0 ? "PASS" : dkimResults[0].Result;
 
-            // DKIMアライメント検証
-            var dkimSignatureRegex = new Regex(@"DKIM-Signature:.*?d=(?<domain>[^(;| )]+)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            var dkimMatches = dkimSignatureRegex.Matches(emailHeader);
-            var dkimAlignmentPass = false;
-            var dkimDomains = new List<string>();
-
-            foreach (Match match in dkimMatches)
-            {
-                var dkimDomain = match.Groups["domain"].Value;
-                if (string.IsNullOrEmpty(dkimDomain)) continue;
-
-                dkimDomains.Add(dkimDomain);
-                if (dkimDomain.Equals(fromDomain, StringComparison.OrdinalIgnoreCase) ||
-                    dkimDomain.ToLower().Contains(fromDomain.ToLower()) ||
-                    fromDomain.ToLower().Contains(dkimDomain.ToLower()))
+                var dkimDomains = dkimResults.Select(DkimDomainOf).Where(x => x != null).Distinct().ToList();
+                if (dkimDomains.Count != 0)
                 {
-                    dkimAlignmentPass = true;
+                    results["DKIM Domain"] = string.Join(", ", dkimDomains);
+                }
+
+                // DKIMアライメント検証
+                if (passedDkimDomains.Any(x => IsAligned(x, fromDomain)))
+                {
+                    results["DKIM Alignment"] = "PASS";
+                }
+                else if (dkimResults.Any(x => x.Result != "NONE"))
+                {
+                    results["DKIM Alignment"] = "FAIL";
                 }
             }
-            results["DKIM Domain"] = string.Join(", ", dkimDomains);
-            results["DKIM Alignment"] = dkimAlignmentPass ? "PASS" : "FAIL";
 
             // DMARC検証
-            var dmarcRegex = new Regex(@"Authentication-Results:.*?dmarc=(?<result>pass|bestguesspass|softfail|fail|none)", RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            var dmarcMatch = dmarcRegex.Match(emailHeader);
-            if (dmarcMatch.Success)
+            var dmarc = FirstMethodResults(trustedResults, "dmarc").FirstOrDefault();
+            if (dmarc != null)
             {
-                results["DMARC"] = dmarcMatch.Groups["result"].Value.ToUpper();
+                results["DMARC"] = dmarc.Result;
             }
 
             return results;
@@ -144,10 +157,11 @@ namespace OutlookOkan.Handlers
             }
 
             // NONEはFAILとして扱う
-            spfResult = spfResult.ToUpper() == "NONE" ? "FAIL" : spfResult.ToUpper();
-            spfAlignmentResult = spfAlignmentResult.ToUpper() == "NONE" ? "FAIL" : spfAlignmentResult.ToUpper();
-            dkimResult = dkimResult.ToUpper() == "NONE" ? "FAIL" : dkimResult.ToUpper();
-            dkimAlignmentResult = dkimAlignmentResult.ToUpper() == "NONE" ? "FAIL" : dkimAlignmentResult.ToUpper();
+            // SOFTFAIL など、PASS 以外の結果もすべて FAIL として扱う(DMARC は PASS だけを認証の成功とする)
+            spfResult = spfResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
+            spfAlignmentResult = spfAlignmentResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
+            dkimResult = dkimResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
+            dkimAlignmentResult = dkimAlignmentResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
 
             var key = $"{spfResult}_{spfAlignmentResult}_{dkimResult}_{dkimAlignmentResult}";
 
@@ -161,7 +175,7 @@ namespace OutlookOkan.Handlers
                 { "PASS_FAIL_PASS_PASS", "PASS" }, // SPFの認証が成功、DKIMの認証とアライメントが成功
                 { "FAIL_PASS_PASS_PASS", "PASS" }, // SPFのアライメントが成功、DKIMの認証とアライメントが成功
                 { "FAIL_FAIL_PASS_PASS", "PASS" }, // DKIMの認証とアライメントが成功
-                
+
                 { "PASS_FAIL_PASS_FAIL", "FAIL" }, // SPFの認証が成功、DKIMの認証が成功
                 { "PASS_FAIL_FAIL_PASS", "FAIL" }, // SPFの認証が成功、DKIMのアライメントが成功
                 { "PASS_FAIL_FAIL_FAIL", "FAIL" }, // SPFの認証が成功
@@ -216,6 +230,536 @@ namespace OutlookOkan.Handlers
             var length = parts.Length;
 
             return length > 2 ? string.Join(".", parts.Skip(length - 3)) : domain;
+        }
+
+        private static List<KeyValuePair<string, string>> ParseHeaderFields(string emailHeader)
+        {
+            var fields = new List<KeyValuePair<string, string>>();
+            string name = null;
+            var value = new StringBuilder();
+
+            foreach (var line in emailHeader.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                if (line.Length != 0 && (line[0] == ' ' || line[0] == '\t'))
+                {
+                    if (name != null)
+                    {
+                        _ = value.Append(' ').Append(line.Trim());
+                    }
+                    continue;
+                }
+
+                if (name != null)
+                {
+                    fields.Add(new KeyValuePair<string, string>(name, value.ToString().Trim()));
+                }
+
+                name = null;
+                _ = value.Clear();
+
+                // 空行はヘッダの終端。
+                if (line.Length == 0)
+                {
+                    if (fields.Count != 0) break;
+                    continue;
+                }
+
+                var colonIndex = line.IndexOf(':');
+                if (colonIndex <= 0) continue;
+
+                var fieldName = line.Substring(0, colonIndex);
+                if (fieldName.Any(char.IsWhiteSpace)) continue;
+
+                name = fieldName;
+                _ = value.Append(line.Substring(colonIndex + 1));
+            }
+
+            if (name != null)
+            {
+                fields.Add(new KeyValuePair<string, string>(name, value.ToString().Trim()));
+            }
+
+            return fields;
+        }
+
+        private static string FirstValue(IEnumerable<KeyValuePair<string, string>> fields, string fieldName)
+        {
+            return fields.Where(x => x.Key.Equals(fieldName, StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// 受信サーバーが付与した(信頼する) Authentication-Results を返す。
+        /// 最上位の Authentication-Results から、その下にある最初の Received の手前までを受信サーバーの範囲とし、
+        /// その範囲にある最上位と同じ authserv-id のものだけを信頼する。
+        /// 送信者が偽造したヘッダは受信サーバーが付与した Received より下にしか置けないため、この範囲に含まれない。
+        /// ただし、すべての Received より上にある Received-SPF(最終的な受信サーバーが付与したもの)より下に、
+        /// Received を挟んで置かれた Authentication-Results は、受信サーバーより下(送信者側)にあるものとみなし、信頼しない。
+        /// ARC-Authentication-Results や Authentication-Results-Original は対象外。
+        /// </summary>
+        /// <param name="fields">ヘッダのフィールド一覧(上から順)</param>
+        /// <param name="trustedRangeStart">受信サーバーの範囲の始端(信頼する最上位の Authentication-Results の位置)</param>
+        /// <param name="trustedRangeEnd">受信サーバーの範囲の終端(この位置より前のフィールドが範囲内)</param>
+        private static List<AuthenticationResultsField> GetTrustedAuthenticationResults(IList<KeyValuePair<string, string>> fields, out int trustedRangeStart, out int trustedRangeEnd)
+        {
+            var trustedResults = new List<AuthenticationResultsField>();
+            trustedRangeStart = fields.Count;
+            trustedRangeEnd = fields.Count;
+
+            var firstIndex = IndexOfField(fields, "Authentication-Results", 0);
+            if (firstIndex < 0) return trustedResults;
+
+            var receivedSpfIndex = IndexOfField(fields, "Received-SPF", 0);
+            var topReceivedIndex = IndexOfField(fields, "Received", 0);
+            if (receivedSpfIndex >= 0 && receivedSpfIndex < topReceivedIndex && topReceivedIndex < firstIndex) return trustedResults;
+
+            trustedRangeStart = firstIndex;
+            var nextReceivedIndex = IndexOfField(fields, "Received", firstIndex + 1);
+            if (nextReceivedIndex >= 0) trustedRangeEnd = nextReceivedIndex;
+
+            var first = ParseAuthenticationResults(fields[firstIndex].Value);
+            trustedResults.Add(first);
+
+            for (var i = firstIndex + 1; i < trustedRangeEnd; i++)
+            {
+                if (!fields[i].Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var authenticationResults = ParseAuthenticationResults(fields[i].Value);
+                if (authenticationResults.AuthservId.Equals(first.AuthservId, StringComparison.OrdinalIgnoreCase))
+                {
+                    trustedResults.Add(authenticationResults);
+                }
+            }
+
+            return trustedResults;
+        }
+
+        /// <summary>
+        /// 受信サーバーが付与したとみなせる Received-SPF を返す。
+        /// 信頼する Authentication-Results が無い場合は最上位の Received-SPF を、ある場合は、すべての Received より上にあるもの、
+        /// または信頼する Authentication-Results と同じ範囲(その下から次の Received まで)にあるものを使う。
+        /// 受信サーバーの Received より下にある Received-SPF は、送信者が偽造できるため使わない。
+        /// </summary>
+        private static string FindReceiverReceivedSpf(IList<KeyValuePair<string, string>> fields, bool hasTrustedResults, int trustedRangeStart, int trustedRangeEnd, bool isNullReversePath)
+        {
+            var firstIndex = IndexOfField(fields, "Received-SPF", 0);
+            if (firstIndex < 0) return null;
+
+            var topReceivedIndex = IndexOfField(fields, "Received", 0);
+            if (topReceivedIndex < 0) topReceivedIndex = fields.Count;
+
+            // 信頼する Authentication-Results が無い場合は、最上位の Received-SPF から次の Received の手前までを受信サーバーの範囲とする。
+            var receivedSpfRangeEnd = IndexOfField(fields, "Received", firstIndex + 1);
+            if (receivedSpfRangeEnd < 0) receivedSpfRangeEnd = fields.Count;
+
+            for (var i = firstIndex; i < fields.Count; i++)
+            {
+                if (!fields[i].Key.Equals("Received-SPF", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var isReceiverRange = hasTrustedResults ? i < topReceivedIndex || (i > trustedRangeStart && i < trustedRangeEnd) : i < receivedSpfRangeEnd;
+                if (!isReceiverRange) continue;
+
+                // HELO だけを検証した結果は使わない。(受信サーバーの範囲より下は探さない)
+                if (!isNullReversePath && "helo".Equals(GetPropertyValue(fields[i].Value, "identity"), StringComparison.OrdinalIgnoreCase)) continue;
+
+                return fields[i].Value;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 信頼する Authentication-Results のうち spf を含む最上位のものから、MAIL FROM の SPF の結果を返す。
+        /// DMARC が使うのは MAIL FROM の SPF だけなので、smtp.mailfrom の結果を優先し、HELO だけを検証した結果は使わない。
+        /// ただし差出人(MAIL FROM)が空のメールでは、HELO の検証結果を使う。
+        /// </summary>
+        private static MethodResult FindMailFromSpfResult(IEnumerable<AuthenticationResultsField> trustedResults, bool isNullReversePath)
+        {
+            var spfResults = FirstMethodResults(trustedResults, "spf");
+            return spfResults.FirstOrDefault(x => x.GetProperty("smtp.mailfrom") != null) ??
+                   spfResults.FirstOrDefault(x => x.GetProperty("smtp.helo") is null) ??
+                   (isNullReversePath ? spfResults.FirstOrDefault() : null);
+        }
+
+        private static int IndexOfField(IList<KeyValuePair<string, string>> fields, string fieldName, int startIndex)
+        {
+            for (var i = startIndex; i < fields.Count; i++)
+            {
+                if (fields[i].Key.Equals(fieldName, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// 指定した認証方式の結果を、その方式を含む最上位の Authentication-Results から取得する。
+        /// </summary>
+        private static List<MethodResult> FirstMethodResults(IEnumerable<AuthenticationResultsField> trustedResults, string method)
+        {
+            foreach (var authenticationResults in trustedResults)
+            {
+                var methodResults = authenticationResults.Results.Where(x => x.Method == method).ToList();
+                if (methodResults.Count != 0) return methodResults;
+            }
+
+            return new List<MethodResult>();
+        }
+
+        private static AuthenticationResultsField ParseAuthenticationResults(string value)
+        {
+            var authenticationResults = new AuthenticationResultsField();
+            var segments = SplitOutsideComments(value, ';');
+
+            var startIndex = 0;
+            if (segments.Count != 0)
+            {
+                // 最初の区切りが方式の結果でなければ authserv-id とする。引用符で囲まれたものは引用符の中の全体を authserv-id とする。
+                var firstSegment = StripComments(segments[0]);
+                if (!MethodResultRegex.IsMatch(firstSegment))
+                {
+                    var authservIdMatch = AuthservIdTokenRegex.Match(firstSegment);
+                    authenticationResults.AuthservId = authservIdMatch.Success ? KeyValueOf(authservIdMatch) : "";
+                    startIndex = 1;
+                }
+            }
+
+            for (var i = startIndex; i < segments.Count; i++)
+            {
+                var text = StripComments(segments[i]);
+                var methodMatch = MethodResultRegex.Match(text);
+                if (!methodMatch.Success) continue;
+
+                var methodResult = new MethodResult
+                {
+                    Method = methodMatch.Groups["method"].Value.ToLowerInvariant(),
+                    Result = methodMatch.Groups["result"].Value.ToUpperInvariant(),
+                    RawText = segments[i]
+                };
+
+                foreach (Match propertyMatch in KeyValueRegex.Matches(text.Substring(methodMatch.Length)))
+                {
+                    if (!propertyMatch.Groups["key"].Success) continue;
+
+                    var propertyName = propertyMatch.Groups["key"].Value.ToLowerInvariant();
+                    if (!methodResult.Properties.ContainsKey(propertyName))
+                    {
+                        methodResult.Properties[propertyName] = KeyValueOf(propertyMatch);
+                    }
+                }
+
+                authenticationResults.Results.Add(methodResult);
+            }
+
+            return authenticationResults;
+        }
+
+        private static List<string> SplitOutsideComments(string value, char separator)
+        {
+            var segments = new List<string>();
+            var current = new StringBuilder();
+            var commentDepth = 0;
+            var inQuote = false;
+
+            for (var i = 0; i < value.Length; i++)
+            {
+                var c = value[i];
+                if ((inQuote || commentDepth > 0) && c == '\\' && i + 1 < value.Length)
+                {
+                    _ = current.Append(c).Append(value[++i]);
+                    continue;
+                }
+
+                if (inQuote)
+                {
+                    if (c == '"') inQuote = false;
+                }
+                else if (c == '(')
+                {
+                    commentDepth++;
+                }
+                else if (c == ')' && commentDepth > 0)
+                {
+                    commentDepth--;
+                }
+                else if (commentDepth == 0 && c == '"')
+                {
+                    inQuote = true;
+                }
+                else if (commentDepth == 0 && c == separator)
+                {
+                    segments.Add(current.ToString());
+                    _ = current.Clear();
+                    continue;
+                }
+
+                _ = current.Append(c);
+            }
+
+            segments.Add(current.ToString());
+            return segments;
+        }
+
+        private static string StripComments(string value)
+        {
+            var stripped = new StringBuilder();
+            var commentDepth = 0;
+            var inQuote = false;
+
+            for (var i = 0; i < value.Length; i++)
+            {
+                var c = value[i];
+                if ((inQuote || commentDepth > 0) && c == '\\' && i + 1 < value.Length)
+                {
+                    if (commentDepth == 0) _ = stripped.Append(c).Append(value[i + 1]);
+                    i++;
+                    continue;
+                }
+
+                if (inQuote)
+                {
+                    if (c == '"') inQuote = false;
+                }
+                else if (c == '(')
+                {
+                    commentDepth++;
+                    _ = stripped.Append(' ');
+                    continue;
+                }
+                else if (c == ')' && commentDepth > 0)
+                {
+                    commentDepth--;
+                    continue;
+                }
+                else if (commentDepth == 0 && c == '"')
+                {
+                    inQuote = true;
+                }
+
+                if (commentDepth == 0) _ = stripped.Append(c);
+            }
+
+            return stripped.ToString();
+        }
+
+        /// <summary>
+        /// Fromヘッダから差出人のメールアドレスを取り出す。
+        /// 表示名(引用符・コメント)の中にあるアドレスには惑わされず、山括弧内のアドレスを採用する。
+        /// From が無い・複数ある・複数のアドレスを含む・解析できない場合は null を返す。
+        /// </summary>
+        private static string ExtractFromAddress(IEnumerable<KeyValuePair<string, string>> fields)
+        {
+            var fromValues = fields.Where(x => x.Key.Equals("From", StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).ToList();
+            if (fromValues.Count != 1) return null;
+
+            var value = fromValues[0];
+
+            // 引用符内の文字を \0、コメント内の文字を CommentMask に置き換えた文字列で、構文上の記号を探す。
+            var masked = new StringBuilder(value.Length);
+            var commentDepth = 0;
+            var inQuote = false;
+            for (var i = 0; i < value.Length; i++)
+            {
+                var c = value[i];
+                if ((inQuote || commentDepth > 0) && c == '\\' && i + 1 < value.Length)
+                {
+                    _ = masked.Append(inQuote ? '\0' : CommentMask, 2);
+                    i++;
+                    continue;
+                }
+
+                if (inQuote)
+                {
+                    _ = masked.Append(c == '"' ? '"' : '\0');
+                    if (c == '"') inQuote = false;
+                    continue;
+                }
+
+                if (c == '(')
+                {
+                    commentDepth++;
+                    _ = masked.Append(CommentMask);
+                    continue;
+                }
+
+                if (commentDepth > 0)
+                {
+                    if (c == ')') commentDepth--;
+                    _ = masked.Append(CommentMask);
+                    continue;
+                }
+
+                if (c == '"') inQuote = true;
+                _ = masked.Append(c);
+            }
+
+            if (inQuote || commentDepth > 0) return null;
+
+            var maskedValue = masked.ToString();
+            string address;
+            var openIndex = maskedValue.IndexOf('<');
+            var closeIndex = maskedValue.IndexOf('>');
+            if (openIndex >= 0 || closeIndex >= 0)
+            {
+                // 山括弧は一組だけで、その後ろに何も無いものに限る。(複数のアドレスや余分な構文を含む From は解析不能とする)
+                if (openIndex < 0 || closeIndex < openIndex || maskedValue.LastIndexOf('<') != openIndex || maskedValue.LastIndexOf('>') != closeIndex) return null;
+                if (maskedValue.Substring(0, openIndex).IndexOfAny(new[] { ',', ';' }) >= 0 || maskedValue.Substring(closeIndex + 1).Any(x => x != CommentMask && !char.IsWhiteSpace(x))) return null;
+
+                address = RemoveMasked(value.Substring(openIndex + 1, closeIndex - openIndex - 1), maskedValue.Substring(openIndex + 1, closeIndex - openIndex - 1), keepQuoted: true).Trim();
+            }
+            else
+            {
+                address = RemoveMasked(value, maskedValue, keepQuoted: true).Trim();
+            }
+
+            // 引用符の外に空白・カンマ・セミコロンがあるもの(表示名とアドレスが山括弧なしで並んでいる、複数のアドレスを含む等)と、@ が一つでないものは解析不能とする。
+            var unquoted = RemoveMasked(address, MaskQuoted(address), keepQuoted: false);
+            if (address.Length == 0 || unquoted.Any(x => char.IsWhiteSpace(x) || x == ',' || x == ';') || unquoted.Count(x => x == '@') != 1) return null;
+
+            var atIndex = address.LastIndexOf('@');
+            if (atIndex <= 0 || atIndex == address.Length - 1) return null;
+
+            return address;
+        }
+
+        /// <summary>
+        /// masked で CommentMask(コメント)に置き換えた文字を取り除く。keepQuoted が true なら引用符内の文字は残す。
+        /// </summary>
+        private static string RemoveMasked(string original, string masked, bool keepQuoted)
+        {
+            var builder = new StringBuilder(original.Length);
+            for (var i = 0; i < original.Length; i++)
+            {
+                var m = masked[i];
+                if (m == '\0')
+                {
+                    if (keepQuoted) _ = builder.Append(original[i]);
+                    continue;
+                }
+
+                if (m == CommentMask) continue;
+                if (m == '"' && !keepQuoted) continue;
+                _ = builder.Append(original[i]);
+            }
+
+            return builder.ToString();
+        }
+
+        private static string MaskQuoted(string value)
+        {
+            var masked = new StringBuilder(value.Length);
+            var inQuote = false;
+            for (var i = 0; i < value.Length; i++)
+            {
+                var c = value[i];
+                if (inQuote && c == '\\' && i + 1 < value.Length)
+                {
+                    _ = masked.Append("\0\0");
+                    i++;
+                    continue;
+                }
+
+                if (c == '"')
+                {
+                    inQuote = !inQuote;
+                    _ = masked.Append('"');
+                    continue;
+                }
+
+                _ = masked.Append(inQuote ? '\0' : c);
+            }
+
+            return masked.ToString();
+        }
+
+        private static string DomainOf(string addressOrDomain)
+        {
+            if (string.IsNullOrWhiteSpace(addressOrDomain)) return null;
+
+            var value = addressOrDomain.Trim().Trim('<', '>').Trim();
+            var atIndex = value.LastIndexOf('@');
+            var domain = (atIndex >= 0 ? value.Substring(atIndex + 1) : value).Trim().TrimEnd('.');
+
+            if (domain.Length == 0 || domain.Any(c => char.IsWhiteSpace(c) || c == '<' || c == '>' || c == '"' || c == '@')) return null;
+            return domain.ToLowerInvariant();
+        }
+
+        private static string DkimDomainOf(MethodResult dkimResult)
+        {
+            var domain = DomainOf(dkimResult.GetProperty("header.d")) ?? DomainOf(dkimResult.GetProperty("header.i"));
+            return domain == "none" ? null : domain;
+        }
+
+        /// <summary>
+        /// ドメインが一致する、またはどちらかが他方のサブドメインである場合にアライメントが取れているとみなす。
+        /// </summary>
+        private static bool IsAligned(string authenticatedDomain, string fromDomain)
+        {
+            if (string.IsNullOrEmpty(authenticatedDomain) || string.IsNullOrEmpty(fromDomain)) return false;
+
+            return authenticatedDomain.Equals(fromDomain, StringComparison.OrdinalIgnoreCase) ||
+                   authenticatedDomain.EndsWith("." + fromDomain, StringComparison.OrdinalIgnoreCase) ||
+                   fromDomain.EndsWith("." + authenticatedDomain, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 説明文の「domain of ...」から、SPF で検証したドメインを返す。引用されたローカル部の中の空白で切れないよう、引用符の中を伏せてから探す。
+        /// </summary>
+        private static string DescribedSpfDomain(string text)
+        {
+            var match = ReceivedSpfDomainRegex.Match(MaskQuoted(text));
+            return match.Success ? DomainOf(text.Substring(match.Groups["domain"].Index, match.Groups["domain"].Length)) : null;
+        }
+
+        /// <summary>
+        /// SPF で検証した IP を返す。トップレベルの client-ip を優先し、無ければ説明文の「sender IP is」などの後ろから取る。(引用符の中は送信者が決められるため使わない)
+        /// </summary>
+        private static string ExtractSpfIp(string text)
+        {
+            if (text is null) return null;
+
+            var clientIp = GetPropertyValue(text, "client-ip");
+            if (!string.IsNullOrWhiteSpace(clientIp)) return clientIp.Trim();
+
+            var match = SpfIpRegex.Match(MaskQuoted(text));
+            return match.Success ? match.Groups["ip"].Value : null;
+        }
+
+        /// <summary>
+        /// key=value の値を返す。コメントの中や、引用符で囲まれた値の中にある key=value は対象にしない。
+        /// </summary>
+        private static string GetPropertyValue(string text, string propertyName)
+        {
+            foreach (Match match in KeyValueRegex.Matches(StripComments(text)))
+            {
+                if (!match.Groups["key"].Success || !match.Groups["key"].Value.Equals(propertyName, StringComparison.OrdinalIgnoreCase)) continue;
+
+                return KeyValueOf(match);
+            }
+
+            return null;
+        }
+
+        private static string KeyValueOf(Match keyValueMatch)
+        {
+            return keyValueMatch.Groups["quoted"].Success ? Regex.Replace(keyValueMatch.Groups["quoted"].Value, @"\\(.)", "$1") + keyValueMatch.Groups["domain"].Value : keyValueMatch.Groups["token"].Value;
+        }
+
+        private sealed class AuthenticationResultsField
+        {
+            public string AuthservId { get; set; } = "";
+            public List<MethodResult> Results { get; } = new List<MethodResult>();
+        }
+
+        private sealed class MethodResult
+        {
+            public string Method { get; set; }
+            public string Result { get; set; }
+            public string RawText { get; set; }
+            public Dictionary<string, string> Properties { get; } = new Dictionary<string, string>();
+
+            public string GetProperty(string propertyName)
+            {
+                return Properties.TryGetValue(propertyName, out var value) ? value : null;
+            }
         }
     }
 }

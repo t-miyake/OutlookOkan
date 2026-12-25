@@ -246,7 +246,7 @@ namespace OutlookOkan
                 //SPFレコードの検証に失敗した場合に警告を表示する。
                 if (_securityForReceivedMail.IsShowWarningWhenSpfFails)
                 {
-                    if (analysisResults["SPF"] == "FAIL" || analysisResults["SPF"] == "NONE")
+                    if (analysisResults["SPF"] != "PASS")
                     {
                         _ = MessageBox.Show(Properties.Resources.SpfWarning1 + Environment.NewLine + Properties.Resources.SpfDkimWaring2 + Environment.NewLine + Environment.NewLine + message, Properties.Resources.Warning, MessageBoxButton.OK, MessageBoxImage.Error);
                     }
