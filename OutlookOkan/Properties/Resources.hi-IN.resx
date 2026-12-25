@@ -879,6 +879,25 @@
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>हेडर सत्यापित करते समय एक त्रुटि हुई।</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>"आंतरिक डोमेन" में पंजीकृत डोमेन से आए उन ईमेल पर चेतावनी न दिखाएँ जिनमें प्राप्त करने वाले सर्वर के प्रमाणीकरण परिणाम (Authentication-Results आदि) नहीं हैं। (केवल तभी उपयोग करें जब प्राप्त करने वाला सर्वर बाहर से आए ईमेल में हमेशा प्रमाणीकरण परिणाम जोड़ता हो। Exchange मेलबॉक्स पर लागू नहीं होता।)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>हेडर विश्लेषण का विश्वसनीय सर्वर</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>प्राप्त करने वाले सर्वर द्वारा जोड़े गए Authentication-Results का authserv-id (जैसे शुरुआत में दिया गया होस्ट नाम) ठीक वैसे ही पंजीकृत करें जैसा हेडर में लिखा है (बड़े और छोटे अक्षरों में अंतर किया जाता है)।
+पंजीकृत होने पर, हेडर विश्लेषण केवल उसी authserv-id वाले Authentication-Results का उपयोग करता है।
+पंजीकृत न होने पर, प्राप्त करने वाले सर्वर के प्रमाणीकरण परिणाम हेडर फ़ील्ड के क्रम से निर्धारित किए जाते हैं।
+केवल तभी पंजीकृत करें जब प्राप्त करने वाला सर्वर ईमेल में पहले से मौजूद समान authserv-id वाले Authentication-Results को हटा देता हो।
+उदा.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>रिक्त स्थान या अर्धविराम के बिना authserv-id दर्ज करें।</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>ईमेल पता</value>
   </data>

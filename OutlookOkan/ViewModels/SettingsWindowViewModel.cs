@@ -66,6 +66,9 @@ namespace OutlookOkan.ViewModels
             ImportMailHeaderAnalysisExceptionAddressList = new RelayCommand(ImportMailHeaderAnalysisExceptionAddressFromCsv);
             ExportMailHeaderAnalysisExceptionAddressList = new RelayCommand(ExportMailHeaderAnalysisExceptionAddressToCsv);
 
+            ImportTrustedAuthservIdList = new RelayCommand(ImportTrustedAuthservIdFromCsv);
+            ExportTrustedAuthservIdList = new RelayCommand(ExportTrustedAuthservIdToCsv);
+
             ImportAutoDeleteRecipientsList = new RelayCommand(ImportAutoDeleteRecipientsFromCsv);
             ExportAutoDeleteRecipientsList = new RelayCommand(ExportAutoDeleteRecipientsToCsv);
 
@@ -94,6 +97,7 @@ namespace OutlookOkan.ViewModels
             LoadForceAutoChangeRecipientsToBccData();
             LoadAlertKeywordOfSubjectWhenOpeningMailsData();
             LoadMailHeaderAnalysisExceptionAddressData();
+            LoadTrustedAuthservIdData();
             LoadAutoDeleteRecipientsData();
             LoadAutoAddMessageData();
             LoadSecurityForReceivedMailData();
@@ -123,6 +127,7 @@ namespace OutlookOkan.ViewModels
                     SaveForceAutoChangeRecipientsToBccToCsv(),
                     SaveAlertKeywordOfSubjectWhenOpeningMailToCsv(),
                     SaveMailHeaderAnalysisExceptionAddressToCsv(),
+                    SaveTrustedAuthservIdToCsv(),
                     SaveAutoDeleteRecipientToCsv(),
                     SaveAutoAddMessageToCsv(),
                     SecurityForReceivedMailToCsv()
@@ -1452,6 +1457,63 @@ namespace OutlookOkan.ViewModels
 
         #endregion
 
+        #region TrustedAuthservId
+
+        public ICommand ImportTrustedAuthservIdList { get; }
+        public ICommand ExportTrustedAuthservIdList { get; }
+
+        private void LoadTrustedAuthservIdData()
+        {
+            var trustedAuthservIds = CsvFileHandler.ReadCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv");
+            foreach (var data in trustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)))
+            {
+                TrustedAuthservIds.Add(data);
+            }
+        }
+
+        private async Task SaveTrustedAuthservIdToCsv()
+        {
+            var list = TrustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)).Cast<object>().ToList();
+            await Task.Run(() => CsvFileHandler.CreateOrReplaceCsv(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv", list));
+        }
+
+        private void ImportTrustedAuthservIdFromCsv()
+        {
+            try
+            {
+                var importData = CsvFileHandler.ImportCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap));
+                foreach (var data in importData.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)))
+                {
+                    TrustedAuthservIds.Add(data);
+                }
+
+                _ = MessageBox.Show(Properties.Resources.SuccessfulImport, Properties.Resources.AppName, MessageBoxButton.OK);
+            }
+            catch (Exception)
+            {
+                _ = MessageBox.Show(Properties.Resources.ImportFailed, Properties.Resources.AppName, MessageBoxButton.OK);
+            }
+        }
+
+        private void ExportTrustedAuthservIdToCsv()
+        {
+            var list = TrustedAuthservIds.Where(x => !string.IsNullOrWhiteSpace(x.AuthservId)).Cast<object>().ToList();
+            CsvFileHandler.ExportCsv(typeof(TrustedAuthservIdMap), list, "TrustedAuthservIdList.csv");
+        }
+
+        private ObservableCollection<TrustedAuthservId> _trustedAuthservIds = new ObservableCollection<TrustedAuthservId>();
+        public ObservableCollection<TrustedAuthservId> TrustedAuthservIds
+        {
+            get => _trustedAuthservIds;
+            set
+            {
+                _trustedAuthservIds = value;
+                OnPropertyChanged(nameof(TrustedAuthservIds));
+            }
+        }
+
+        #endregion
+
         #region AutoDeleteRecipient
 
         public ICommand ImportAutoDeleteRecipientsList { get; }
@@ -1533,6 +1595,7 @@ namespace OutlookOkan.ViewModels
             IsWarnBeforeOpeningAttachmentsThatContainMacros = _securityForReceivedMail[0].IsWarnBeforeOpeningAttachmentsThatContainMacros;
             IsShowWarningWhenSpoofingRisk = _securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             IsShowWarningWhenDmarcNotImplemented = _securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
+            IsExcludeInternalDomainWithoutAuthenticationResults = _securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
         }
 
         private async Task SecurityForReceivedMailToCsv()
@@ -1554,7 +1617,8 @@ namespace OutlookOkan.ViewModels
                     IsWarnOfficeFileWithMacroInTheZip = IsWarnOfficeFileWithMacroInTheZip,
                     IsWarnBeforeOpeningAttachmentsThatContainMacros = IsWarnBeforeOpeningAttachmentsThatContainMacros,
                     IsShowWarningWhenSpoofingRisk = IsShowWarningWhenSpoofingRisk,
-                    IsShowWarningWhenDmarcNotImplemented = IsShowWarningWhenDmarcNotImplemented
+                    IsShowWarningWhenDmarcNotImplemented = IsShowWarningWhenDmarcNotImplemented,
+                    IsExcludeInternalDomainWithoutAuthenticationResults = IsExcludeInternalDomainWithoutAuthenticationResults
                 }
             };
 
@@ -1732,6 +1796,17 @@ namespace OutlookOkan.ViewModels
             {
                 _isShowWarningWhenDmarcNotImplemented = value;
                 OnPropertyChanged(nameof(IsShowWarningWhenDmarcNotImplemented));
+            }
+        }
+
+        private bool _isExcludeInternalDomainWithoutAuthenticationResults;
+        public bool IsExcludeInternalDomainWithoutAuthenticationResults
+        {
+            get => _isExcludeInternalDomainWithoutAuthenticationResults;
+            set
+            {
+                _isExcludeInternalDomainWithoutAuthenticationResults = value;
+                OnPropertyChanged(nameof(IsExcludeInternalDomainWithoutAuthenticationResults));
             }
         }
 

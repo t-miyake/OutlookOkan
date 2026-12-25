@@ -879,6 +879,25 @@ If there is no recipient corresponding to the keywords in the body of the e-mail
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>An error occurred while verifying the header.</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>Do not warn about mail that is from a domain registered in "Internal domain" and has no authentication results (Authentication-Results, etc.) from the receiving server. (Use only if the receiving server always adds authentication results to mail from outside. Not applied to Exchange mailboxes.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Header analysis trusted server</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Register the authserv-id (such as the host name at the beginning) of the Authentication-Results added by the receiving server, exactly as written in the header (case-sensitive).
+When registered, header analysis uses only the Authentication-Results with that authserv-id.
+If none is registered, the receiving server's authentication results are determined from the order of the header fields.
+Register only if the receiving server deletes any Authentication-Results with the same authserv-id that the mail already contains.
+e.g.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>Enter an authserv-id without spaces or semicolons.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Mail address</value>
   </data>

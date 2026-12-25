@@ -39,6 +39,8 @@ namespace OutlookOkan.Handlers
         private static readonly Regex KeyValueRegex = new Regex(@"""(?:[^""\\]|\\.)*""|(?<![A-Za-z0-9_.-])(?<key>[A-Za-z0-9_.-]+)\s*=\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""(?<domain>@[^\s;""]+)?|(?<token>[^\s;""]+))", RegexOptions.Compiled);
         private static readonly Regex AuthservIdTokenRegex = new Regex(@"^\s*(?:""(?<quoted>(?:[^""\\]|\\.)*)""|(?<token>[^\s""]+))", RegexOptions.Compiled);
         private const char CommentMask = '\u0001';
+        private static readonly Regex TrustedAuthservIdRegex = new Regex(@"^\s*(?<id>[^\s;()""\\]+)(?:\s+1)?\s*$", RegexOptions.Compiled);
+        private static readonly HashSet<string> AuthenticationHeaderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Authentication-Results", "Received-SPF", "ARC-Authentication-Results", "Authentication-Results-Original" };
 
         /// <summary>
         /// メールヘッダを解析し、SPF、DKIM、DMARCなどの検証結果を返す
@@ -46,6 +48,17 @@ namespace OutlookOkan.Handlers
         /// <param name="emailHeader">メールヘッダ</param>
         /// <returns>解析結果</returns>
         internal static Dictionary<string, string> ValidateEmailHeader(string emailHeader)
+        {
+            return ValidateEmailHeader(emailHeader, null);
+        }
+
+        /// <summary>
+        /// メールヘッダを解析し、SPF、DKIM、DMARCなどの検証結果を返す
+        /// </summary>
+        /// <param name="emailHeader">メールヘッダ</param>
+        /// <param name="trustedAuthservIds">信頼するauthserv-id(大文字と小文字を区別する)。nullまたは空の場合は、ヘッダの位置から判断する</param>
+        /// <returns>解析結果</returns>
+        internal static Dictionary<string, string> ValidateEmailHeader(string emailHeader, ICollection<string> trustedAuthservIds)
         {
             if (string.IsNullOrEmpty(emailHeader))
             {
@@ -64,15 +77,24 @@ namespace OutlookOkan.Handlers
                 ["DKIM Domain"] = "NONE",
                 ["DKIM Alignment"] = "NONE",
                 ["DMARC"] = "NONE",
+                ["Authserv-ID"] = "NONE",
+                ["Auth Headers"] = "FALSE",
                 ["Internal"] = "FALSE"
             };
 
-            if (IsInternalMail(emailHeader))
+            var fields = ParseHeaderFields(emailHeader);
+
+            // Exchangeが組織内からのメールに付与する認証元。(Exchangeのメールボックスでのみ信頼できる)
+            var authAs = fields.Where(x => x.Key.Equals("X-MS-Exchange-Organization-AuthAs", StringComparison.OrdinalIgnoreCase)).Select(x => x.Value.Trim()).ToList();
+            if (authAs.Count != 0 && authAs.All(x => x.Equals("Internal", StringComparison.OrdinalIgnoreCase)))
             {
                 results["Internal"] = "TRUE";
             }
 
-            var fields = ParseHeaderFields(emailHeader);
+            if (fields.Any(x => AuthenticationHeaderNames.Contains(x.Key)))
+            {
+                results["Auth Headers"] = "TRUE";
+            }
 
             var fromAddress = ExtractFromAddress(fields);
             var fromDomain = DomainOf(fromAddress);
@@ -92,7 +114,11 @@ namespace OutlookOkan.Handlers
             // 差出人(MAIL FROM)が空のメールでは、HELO の検証結果が MAIL FROM の検証結果になる。(RFC 7208 2.4)
             var isNullReversePath = returnPath != null && Regex.IsMatch(returnPath, @"^\s*<\s*>\s*$");
 
-            var trustedResults = GetTrustedAuthenticationResults(fields, out var trustedRangeStart, out var trustedRangeEnd);
+            var trustedResults = GetTrustedAuthenticationResults(fields, trustedAuthservIds, out var trustedRangeStart, out var trustedRangeEnd);
+            if (trustedResults.Count != 0)
+            {
+                results["Authserv-ID"] = trustedResults[0].AuthservId.Length != 0 ? trustedResults[0].AuthservId : "(empty)";
+            }
 
             // SPF検証
             var spfDomain = returnPathDomain;
@@ -106,7 +132,9 @@ namespace OutlookOkan.Handlers
             }
             else
             {
-                var receivedSpf = FindReceiverReceivedSpf(fields, trustedResults.Count != 0, trustedRangeStart, trustedRangeEnd, isNullReversePath);
+                // 信頼するauthserv-idが設定されている場合、位置だけで選んだReceived-SPFは使わない。
+                var isTrustedAuthservIdConfigured = trustedAuthservIds != null && trustedAuthservIds.Count != 0;
+                var receivedSpf = FindReceiverReceivedSpf(fields, isTrustedAuthservIdConfigured || trustedResults.Count != 0, trustedRangeStart, trustedRangeEnd, isNullReversePath);
                 var receivedSpfMatch = receivedSpf is null ? Match.Empty : ReceivedSpfResultRegex.Match(receivedSpf);
                 if (receivedSpfMatch.Success)
                 {
@@ -168,8 +196,11 @@ namespace OutlookOkan.Handlers
         /// <param name="analysisResults">ValidateEmailHeader の解析結果</param>
         /// <param name="senderAddress">Outlook から取得した送信者のアドレス(取得できない場合は null)</param>
         /// <param name="exceptionAddresses">ヘッダ解析の例外アドレス(小文字)</param>
+        /// <param name="isExchangeStore">メールがExchangeのストア(メールボックス等)にあるか。判定できない場合はnull(内部メールとしない)</param>
+        /// <param name="internalDomains">内部ドメイン</param>
+        /// <param name="setting">受信メールのセキュリティ設定</param>
         /// <returns>対象外となる理由</returns>
-        internal static Exclusion DetermineExclusion(Dictionary<string, string> analysisResults, string senderAddress, ICollection<string> exceptionAddresses)
+        internal static Exclusion DetermineExclusion(Dictionary<string, string> analysisResults, string senderAddress, ICollection<string> exceptionAddresses, bool? isExchangeStore, IEnumerable<string> internalDomains, SecurityForReceivedMail setting)
         {
             //例外アドレス(なりすまし判定の対象外)からの受信メールは警告しない。
             //送信者SMTPが取得できなかった場合の保険として、ヘッダ上のFromアドレスでも例外判定する。
@@ -179,12 +210,44 @@ namespace OutlookOkan.Handlers
             }
 
             //内部から内部へのメールの場合、警告は行わない。
-            if (analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && analysisResults["Internal"] == "TRUE")
+            //Exchangeのメールボックスでは、Exchangeが組織内からと判定し、かつ認証結果が無いメールを内部とする。(外部からのメールのこのヘッダはExchangeが除去する)
+            if (isExchangeStore == true && analysisResults["SPF"] == "NONE" && analysisResults["DKIM"] == "NONE" && analysisResults["DMARC"] == "NONE" && analysisResults["Internal"] == "TRUE")
+            {
+                return Exclusion.InternalMail;
+            }
+
+            //Exchange以外では、設定が有効な場合のみ、認証結果が無い内部ドメインからのメールを内部とする。
+            if (isExchangeStore == false && setting.IsExcludeInternalDomainWithoutAuthenticationResults && analysisResults["Auth Headers"] == "FALSE" && IsInternalDomain(analysisResults["From Domain"], internalDomains))
             {
                 return Exclusion.InternalMail;
             }
 
             return Exclusion.None;
+        }
+
+        /// <summary>
+        /// 内部ドメインか否かの判定(「@」で始まる登録は完全一致、「.」で始まる登録はサブドメインのみ、それ以外は両方)
+        /// </summary>
+        /// <param name="domain">ドメイン</param>
+        /// <param name="internalDomains">内部ドメイン</param>
+        /// <returns>判定結果</returns>
+        private static bool IsInternalDomain(string domain, IEnumerable<string> internalDomains)
+        {
+            if (string.IsNullOrEmpty(domain) || domain == "NONE") return false;
+
+            foreach (var internalDomain in internalDomains.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()))
+            {
+                if (internalDomain.StartsWith("@"))
+                {
+                    if (domain.Equals(internalDomain.Substring(1), StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                else if (domain.Equals(internalDomain, StringComparison.OrdinalIgnoreCase) || domain.EndsWith(internalDomain.StartsWith(".") ? internalDomain : "." + internalDomain, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -304,49 +367,6 @@ namespace OutlookOkan.Handlers
             return dmarcResults.TryGetValue(key, out var result) ? result : "FAIL";
         }
 
-        /// <summary>
-        /// 内部メールか否かの判定
-        /// </summary>
-        /// <param name="emailHeader">メールヘッダ</param>
-        /// <returns>判定結果</returns>
-        internal static bool IsInternalMail(string emailHeader)
-        {
-            // Receivedヘッダをすべて取得
-            var receivedRegex = new Regex(@"^Received:.*", RegexOptions.Multiline);
-            var matches = receivedRegex.Matches(emailHeader);
-
-            var receivedHeaders = (from Match match in matches select match.Value).ToList();
-
-            // 受信ヘッダの数が多い場合は外部メールと判定
-            if (receivedHeaders.Count > 3)
-            {
-                return false;
-            }
-
-            // 受信ヘッダが複数ある場合、連続したドメイン名が一致するかどうかを確認
-            var domainRegex = new Regex(@"from\s([^\s]+)", RegexOptions.IgnoreCase);
-            string previousDomain = null;
-
-            foreach (var currentDomain in from header in receivedHeaders select domainRegex.Match(header) into domainMatch where domainMatch.Success select ExtractMainDomain(domainMatch.Groups[1].Value))
-            {
-                if (previousDomain != null && previousDomain.Equals(currentDomain, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-                previousDomain = currentDomain;
-            }
-
-            return false;
-        }
-
-        private static string ExtractMainDomain(string domain)
-        {
-            var parts = domain.Split('.');
-            var length = parts.Length;
-
-            return length > 2 ? string.Join(".", parts.Skip(length - 3)) : domain;
-        }
-
         private static List<KeyValuePair<string, string>> ParseHeaderFields(string emailHeader)
         {
             var fields = new List<KeyValuePair<string, string>>();
@@ -409,16 +429,47 @@ namespace OutlookOkan.Handlers
         /// 送信者が偽造したヘッダは受信サーバーが付与した Received より下にしか置けないため、この範囲に含まれない。
         /// ただし、すべての Received より上にある Received-SPF(最終的な受信サーバーが付与したもの)より下に、
         /// Received を挟んで置かれた Authentication-Results は、受信サーバーより下(送信者側)にあるものとみなし、信頼しない。
+        /// 信頼するauthserv-idが設定されている場合は、そのauthserv-idを持つ最上位のAuthentication-Resultsから次のReceivedの手前までにある、同じauthserv-idのものだけを信頼する。
+        /// 範囲の外に設定したauthserv-idのものがある場合や、範囲の中に設定した別のauthserv-idのものがある場合は、何も信頼しない。
         /// ARC-Authentication-Results や Authentication-Results-Original は対象外。
         /// </summary>
         /// <param name="fields">ヘッダのフィールド一覧(上から順)</param>
+        /// <param name="trustedAuthservIds">信頼するauthserv-id(大文字と小文字を区別する)。nullまたは空の場合は、ヘッダの位置から判断する</param>
         /// <param name="trustedRangeStart">受信サーバーの範囲の始端(信頼する最上位の Authentication-Results の位置)</param>
         /// <param name="trustedRangeEnd">受信サーバーの範囲の終端(この位置より前のフィールドが範囲内)</param>
-        private static List<AuthenticationResultsField> GetTrustedAuthenticationResults(IList<KeyValuePair<string, string>> fields, out int trustedRangeStart, out int trustedRangeEnd)
+        private static List<AuthenticationResultsField> GetTrustedAuthenticationResults(IList<KeyValuePair<string, string>> fields, ICollection<string> trustedAuthservIds, out int trustedRangeStart, out int trustedRangeEnd)
         {
             var trustedResults = new List<AuthenticationResultsField>();
             trustedRangeStart = fields.Count;
             trustedRangeEnd = fields.Count;
+
+            if (trustedAuthservIds != null && trustedAuthservIds.Count != 0)
+            {
+                for (var i = 0; i < fields.Count; i++)
+                {
+                    if (!fields[i].Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase) || !IsTrustedAuthservId(fields[i].Value, trustedAuthservIds)) continue;
+
+                    var trustedResult = ParseAuthenticationResults(fields[i].Value);
+                    if (trustedResults.Count == 0)
+                    {
+                        trustedRangeStart = i;
+                        var receivedIndex = IndexOfField(fields, "Received", i + 1);
+                        if (receivedIndex >= 0) trustedRangeEnd = receivedIndex;
+                    }
+                    else if (i >= trustedRangeEnd || !trustedResult.AuthservId.Equals(trustedResults[0].AuthservId, StringComparison.Ordinal))
+                    {
+                        // 範囲の外や、範囲の中に別のauthserv-idのものがある場合は、偽造が残っているとみなして何も信頼しない。
+                        trustedResults.Clear();
+                        trustedRangeStart = fields.Count;
+                        trustedRangeEnd = fields.Count;
+                        break;
+                    }
+
+                    trustedResults.Add(trustedResult);
+                }
+
+                return trustedResults;
+            }
 
             var firstIndex = IndexOfField(fields, "Authentication-Results", 0);
             if (firstIndex < 0) return trustedResults;
@@ -439,7 +490,7 @@ namespace OutlookOkan.Handlers
                 if (!fields[i].Key.Equals("Authentication-Results", StringComparison.OrdinalIgnoreCase)) continue;
 
                 var authenticationResults = ParseAuthenticationResults(fields[i].Value);
-                if (authenticationResults.AuthservId.Equals(first.AuthservId, StringComparison.OrdinalIgnoreCase))
+                if (authenticationResults.AuthservId.Equals(first.AuthservId, StringComparison.Ordinal))
                 {
                     trustedResults.Add(authenticationResults);
                 }
@@ -449,10 +500,23 @@ namespace OutlookOkan.Handlers
         }
 
         /// <summary>
+        /// 信頼するauthserv-idか否かの判定
+        /// 受信サーバーと異なる解釈をしないよう、前後にコメントや別の語があるものは信頼しない。(既定のバージョン1は許す)
+        /// </summary>
+        /// <param name="fieldValue">Authentication-Resultsの値</param>
+        /// <param name="trustedAuthservIds">信頼するauthserv-id(大文字と小文字を区別する)</param>
+        /// <returns>判定結果</returns>
+        private static bool IsTrustedAuthservId(string fieldValue, ICollection<string> trustedAuthservIds)
+        {
+            var match = TrustedAuthservIdRegex.Match(SplitOutsideComments(fieldValue, ';')[0]);
+            return match.Success && trustedAuthservIds.Contains(match.Groups["id"].Value);
+        }
+
+        /// <summary>
         /// 受信サーバーが付与したとみなせる Received-SPF を返す。
-        /// 信頼する Authentication-Results が無い場合は最上位の Received-SPF を、ある場合は、すべての Received より上にあるもの、
-        /// または信頼する Authentication-Results と同じ範囲(その下から次の Received まで)にあるものを使う。
-        /// 受信サーバーの Received より下にある Received-SPF は、送信者が偽造できるため使わない。
+        /// 信頼するauthserv-idが未設定で、信頼するAuthentication-Resultsも無い場合は、最上位のReceived-SPFを使う。それ以外の場合は、すべてのReceivedより上にあるもの、
+        /// または信頼するAuthentication-Resultsと同じ範囲(その下から次のReceivedまで)にあるものを使う。
+        /// これらの範囲の外にあるReceived-SPFは、送信者が偽造できるため使わない。
         /// </summary>
         private static string FindReceiverReceivedSpf(IList<KeyValuePair<string, string>> fields, bool hasTrustedResults, int trustedRangeStart, int trustedRangeEnd, bool isNullReversePath)
         {
@@ -462,7 +526,7 @@ namespace OutlookOkan.Handlers
             var topReceivedIndex = IndexOfField(fields, "Received", 0);
             if (topReceivedIndex < 0) topReceivedIndex = fields.Count;
 
-            // 信頼する Authentication-Results が無い場合は、最上位の Received-SPF から次の Received の手前までを受信サーバーの範囲とする。
+            // 信頼するauthserv-idが未設定で、信頼するAuthentication-Resultsも無い場合は、最上位のReceived-SPFから次のReceivedの手前までを受信サーバーの範囲とする。
             var receivedSpfRangeEnd = IndexOfField(fields, "Received", firstIndex + 1);
             if (receivedSpfRangeEnd < 0) receivedSpfRangeEnd = fields.Count;
 

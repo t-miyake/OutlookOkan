@@ -31,6 +31,27 @@ namespace OutlookOkan.Helpers
         }
 
         /// <summary>
+        /// メールがExchangeのストア(メールボックス、共有メールボックス、パブリックフォルダー)にあるかを判定する。
+        /// </summary>
+        /// <param name="mail">対象のメールアイテム</param>
+        /// <returns>Exchangeのストアにある場合はtrue、ない場合はfalse。判定できない場合はnull</returns>
+        internal static bool? IsInExchangeStore(Outlook.MailItem mail)
+        {
+            if (mail is null) return null;
+
+            try
+            {
+                if (!(mail.Parent is Outlook.MAPIFolder folder)) return null;
+
+                return folder.Store.ExchangeStoreType != Outlook.OlExchangeStoreType.olNotExchange;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 受信メールの送信者のSMTPアドレスを取得する。
         /// </summary>
         /// <param name="mail">対象のメールアイテム</param>

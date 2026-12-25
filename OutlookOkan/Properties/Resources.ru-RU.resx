@@ -883,6 +883,25 @@
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>При проверке заголовка произошла ошибка.</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>Не показывать предупреждение для писем, которые отправлены из доменов, зарегистрированных в разделе "Внутренний домен", и не содержат результатов проверки подлинности от принимающего сервера (Authentication-Results и т. п.). (Используйте, только если принимающий сервер всегда добавляет результаты проверки подлинности в письма извне. Не применяется к почтовым ящикам Exchange.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Доверенный сервер анализа заголовков</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Зарегистрируйте authserv-id (например, имя узла в начале) заголовков Authentication-Results, которые добавляет принимающий сервер, точно так, как он записан в заголовке (с учетом регистра).
+Если authserv-id зарегистрирован, анализ заголовков использует только Authentication-Results с этим authserv-id.
+Если ничего не зарегистрировано, результаты проверки подлинности принимающего сервера определяются по порядку полей заголовка.
+Регистрируйте, только если принимающий сервер удаляет Authentication-Results с тем же authserv-id, которые уже есть в письме.
+Напр.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>Введите authserv-id без пробелов и точек с запятой.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Адрес электронной почты</value>
   </data>

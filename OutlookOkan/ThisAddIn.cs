@@ -22,6 +22,8 @@ namespace OutlookOkan
         private readonly SecurityForReceivedMail _securityForReceivedMail = new SecurityForReceivedMail();
         private readonly List<AlertKeywordOfSubjectWhenOpeningMail> _alertKeywordOfSubjectWhenOpeningMail = new List<AlertKeywordOfSubjectWhenOpeningMail>();
         private readonly HashSet<string> _mailHeaderAnalysisExceptionAddresses = new HashSet<string>();
+        private readonly HashSet<string> _trustedAuthservIds = new HashSet<string>();
+        private readonly List<string> _internalDomains = new List<string>();
 
         private Outlook.Inspectors _inspectors;
         private Outlook.Explorer _currentExplorer;
@@ -50,15 +52,10 @@ namespace OutlookOkan
 
             LoadSecurityForReceivedMail();
 
-            // リボンのヘッダ検証は受信メールのセキュリティが無効でも使えるため、例外アドレスは常に読み込む。(失敗しても残りの初期化は続ける)
-            try
-            {
-                LoadMailHeaderAnalysisExceptionAddressData();
-            }
-            catch (Exception exception)
-            {
-                MessageBox.Show(Properties.Resources.MailHeaderAnalysisExceptionAddress + Environment.NewLine + exception.Message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            //リボンのヘッダ検証は受信メールのセキュリティが無効でも使えるため、ヘッダ解析の設定は常に読み込む。(失敗しても残りの初期化は続ける)
+            LoadOrWarn(LoadMailHeaderAnalysisExceptionAddressData, Properties.Resources.MailHeaderAnalysisExceptionAddress);
+            LoadOrWarn(LoadTrustedAuthservIdData, Properties.Resources.MailHeaderAnalysisTrustedAuthservId);
+            LoadOrWarn(LoadInternalDomainData, Properties.Resources.InternalDomain);
 
             if (_securityForReceivedMail.IsEnableSecurityForReceivedMail)
             {
@@ -200,7 +197,7 @@ namespace OutlookOkan
         internal void AnalyzeMailHeader(Outlook.MailItem mail, bool isManualVerification)
         {
             //Exchange以外やヘッダを持たないメールでは取得できないため、解析をスキップする。
-            var analysisResults = MailHeaderHandler.ValidateEmailHeader(OutlookItemHelper.TryGetTransportHeaders(mail));
+            var analysisResults = MailHeaderHandler.ValidateEmailHeader(OutlookItemHelper.TryGetTransportHeaders(mail), _trustedAuthservIds);
             if (analysisResults is null)
             {
                 if (isManualVerification)
@@ -217,7 +214,7 @@ namespace OutlookOkan
                 setting = new SecurityForReceivedMail { IsShowWarningWhenSpoofingRisk = true };
             }
 
-            var exclusion = MailHeaderHandler.DetermineExclusion(analysisResults, OutlookItemHelper.TryGetSenderSmtpAddress(mail), _mailHeaderAnalysisExceptionAddresses);
+            var exclusion = MailHeaderHandler.DetermineExclusion(analysisResults, OutlookItemHelper.TryGetSenderSmtpAddress(mail), _mailHeaderAnalysisExceptionAddresses, OutlookItemHelper.IsInExchangeStore(mail), _internalDomains, _securityForReceivedMail);
             var warnings = exclusion == MailHeaderHandler.Exclusion.None ? MailHeaderHandler.DetermineWarnings(analysisResults, setting) : new List<MailHeaderHandler.Warning>();
             if (!isManualVerification && warnings.Count == 0) return;
 
@@ -713,6 +710,7 @@ namespace OutlookOkan
             _securityForReceivedMail.IsWarnBeforeOpeningAttachmentsThatContainMacros = securityForReceivedMail[0].IsWarnBeforeOpeningAttachmentsThatContainMacros;
             _securityForReceivedMail.IsShowWarningWhenSpoofingRisk = securityForReceivedMail[0].IsShowWarningWhenSpoofingRisk;
             _securityForReceivedMail.IsShowWarningWhenDmarcNotImplemented = securityForReceivedMail[0].IsShowWarningWhenDmarcNotImplemented;
+            _securityForReceivedMail.IsExcludeInternalDomainWithoutAuthenticationResults = securityForReceivedMail[0].IsExcludeInternalDomainWithoutAuthenticationResults;
         }
 
         /// <summary>
@@ -734,6 +732,44 @@ namespace OutlookOkan
             {
                 _ = _mailHeaderAnalysisExceptionAddresses.Add(data.TargetAddress.Trim().ToLowerInvariant());
             }
+        }
+
+        /// <summary>
+        /// 設定を読み込む。(失敗した場合は、設定の名前とエラーの内容を表示する)
+        /// </summary>
+        /// <param name="load">設定を読み込む処理</param>
+        /// <param name="settingName">設定の名前</param>
+        private static void LoadOrWarn(Action load, string settingName)
+        {
+            try
+            {
+                load();
+            }
+            catch (Exception exception)
+            {
+                _ = MessageBox.Show(settingName + Environment.NewLine + exception.Message, Properties.Resources.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        /// <summary>
+        /// メールヘッダ解析で信頼する受信サーバーのauthserv-idを設定ファイルから読み込む。
+        /// </summary>
+        private void LoadTrustedAuthservIdData()
+        {
+            var trustedAuthservIds = CsvFileHandler.ReadCsv<TrustedAuthservId>(typeof(TrustedAuthservIdMap), "TrustedAuthservIdList.csv").Where(x => !string.IsNullOrWhiteSpace(x.AuthservId));
+            foreach (var data in trustedAuthservIds)
+            {
+                _ = _trustedAuthservIds.Add(data.AuthservId.Trim());
+            }
+        }
+
+        /// <summary>
+        /// メールヘッダ解析で使用する内部ドメインを設定ファイルから読み込む。
+        /// </summary>
+        private void LoadInternalDomainData()
+        {
+            var internalDomains = CsvFileHandler.ReadCsv<InternalDomain>(typeof(InternalDomainMap), "InternalDomainList.csv").Where(x => !string.IsNullOrWhiteSpace(x.Domain));
+            _internalDomains.AddRange(internalDomains.Select(x => x.Domain.Trim()));
         }
 
         /// <summary>

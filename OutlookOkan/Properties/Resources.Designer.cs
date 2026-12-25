@@ -313,6 +313,15 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to authserv-id.
+        /// </summary>
+        public static string AuthservId {
+            get {
+                return ResourceManager.GetString("AuthservId", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Automatic Cc/Bcc addition (by attachments).
         /// </summary>
         public static string AutoAddCCorBCCByAttachedFile {
@@ -1050,6 +1059,15 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Enter an authserv-id without spaces or semicolons..
+        /// </summary>
+        public static string InputAuthservId {
+            get {
+                return ResourceManager.GetString("InputAuthservId", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Enter &quot;Cc&quot; or &quot;Bcc&quot;..
         /// </summary>
         public static string InputCCorBCC {
@@ -1327,6 +1345,15 @@ namespace OutlookOkan.Properties {
         public static string IsEnableWarningFeatureWhenOpeningAttachments {
             get {
                 return ResourceManager.GetString("IsEnableWarningFeatureWhenOpeningAttachments", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Do not warn about mail that is from a domain registered in &quot;Internal domain&quot; and has no authentication results (Authentication-Results, etc.) from the receiving server. (Use only if the receiving server always adds authentication results to mail from outside. Not applied to Exchange mailboxes.).
+        /// </summary>
+        public static string IsExcludeInternalDomainWithoutAuthenticationResults {
+            get {
+                return ResourceManager.GetString("IsExcludeInternalDomainWithoutAuthenticationResults", resourceCulture);
             }
         }
         
@@ -1638,7 +1665,16 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to This email was determined to be internal, so it is not subject to warnings.
+        ///   Looks up a localized string similar to Header analysis trusted server.
+        /// </summary>
+        public static string MailHeaderAnalysisTrustedAuthservId {
+            get {
+                return ResourceManager.GetString("MailHeaderAnalysisTrustedAuthservId", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This email was determined to be internal, so it is not subject to warnings..
         /// </summary>
         public static string MailHeaderExcludedAsInternalMail {
             get {
@@ -1647,7 +1683,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The sender is registered as a header analysis exception address, so this email is not subject to warnings.
+        ///   Looks up a localized string similar to The sender is registered as a header analysis exception address, so this email is not subject to warnings..
         /// </summary>
         public static string MailHeaderExcludedByExceptionAddress {
             get {
@@ -1656,7 +1692,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The header of this email could not be retrieved, so it cannot be verified.
+        ///   Looks up a localized string similar to The header of this email could not be retrieved, so it cannot be verified..
         /// </summary>
         public static string MailHeaderNotAvailable {
             get {
@@ -1665,7 +1701,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No problems that require a warning were found.
+        ///   Looks up a localized string similar to No problems that require a warning were found..
         /// </summary>
         public static string MailHeaderNoWarning {
             get {
@@ -1674,7 +1710,7 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An error occurred while verifying the header.
+        ///   Looks up a localized string similar to An error occurred while verifying the header..
         /// </summary>
         public static string MailHeaderVerificationFailed {
             get {
@@ -2220,6 +2256,18 @@ namespace OutlookOkan.Properties {
         public static string SettingExampleMailHeaderAnalysisExceptionAddress {
             get {
                 return ResourceManager.GetString("SettingExampleMailHeaderAnalysisExceptionAddress", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Register the authserv-id (such as the host name at the beginning) of the Authentication-Results added by the receiving server, exactly as written in the header (case-sensitive).
+        ///When registered, header analysis uses only the Authentication-Results with that authserv-id.
+        ///If none is registered, the receiving server&apos;s authentication results are determined from the order of the header fields.
+        ///Register only if the receiving server deletes any Authentication-Results with the same authserv-id that the mail alre [rest of string was truncated]&quot;;.
+        /// </summary>
+        public static string SettingExampleMailHeaderAnalysisTrustedAuthservId {
+            get {
+                return ResourceManager.GetString("SettingExampleMailHeaderAnalysisTrustedAuthservId", resourceCulture);
             }
         }
         

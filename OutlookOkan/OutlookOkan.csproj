@@ -274,6 +274,7 @@
     <Compile Include="Types\NameAndRecipient.cs" />
     <Compile Include="Types\RecipientsAndAttachmentsName.cs" />
     <Compile Include="Types\SecurityForReceivedMail.cs" />
+    <Compile Include="Types\TrustedAuthservId.cs" />
     <Compile Include="Types\Whitelist.cs" />
     <Compile Include="ViewModels\AboutWindowViewModel.cs" />
     <Compile Include="ViewModels\ConfirmationWindowViewModel.cs" />

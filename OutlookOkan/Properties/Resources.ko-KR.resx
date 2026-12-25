@@ -878,6 +878,25 @@
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>헤더를 확인하는 중 오류가 발생했습니다.</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>"내부 도메인"에 등록된 도메인에서 온 메일 중 수신 서버의 인증 결과(Authentication-Results 등)가 없는 메일을 경고 대상에서 제외합니다. (수신 서버가 외부에서 온 메일에 항상 인증 결과를 추가하는 경우에만 사용하십시오. Exchange 사서함에는 적용되지 않습니다.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>헤더 분석 신뢰 서버</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>수신 서버가 추가하는 Authentication-Results의 authserv-id(맨 앞의 호스트 이름 등)를 헤더에 적힌 그대로(대소문자 구분) 등록합니다.
+등록하면 헤더 분석에서는 해당 authserv-id의 Authentication-Results만 사용합니다.
+등록하지 않으면 헤더 필드의 순서로 수신 서버의 인증 결과를 판단합니다.
+메일에 원래 있던 같은 authserv-id의 Authentication-Results를 수신 서버가 삭제하는 경우에만 등록하십시오.
+예) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>공백이나 세미콜론(;) 없이 authserv-id를 입력하세요.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>이메일 주소</value>
   </data>

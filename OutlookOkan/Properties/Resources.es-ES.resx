@@ -882,6 +882,25 @@ Si no hay ningún destinatario que corresponda a las palabras clave en el cuerpo
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>Se produjo un error al verificar el encabezado.</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>No mostrar advertencias para los correos que procedan de un dominio registrado en "Dominio interno" y no tengan resultados de autenticación del servidor receptor (Authentication-Results, etc.). (Úselo solo si el servidor receptor siempre añade resultados de autenticación a los correos procedentes del exterior. No se aplica a los buzones de Exchange.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Servidor de confianza (encabezado)</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Registre el authserv-id (por ejemplo, el nombre de host del principio) de los Authentication-Results que añade el servidor receptor, tal como aparece en el encabezado (distingue entre mayúsculas y minúsculas).
+Si hay alguno registrado, el análisis de encabezado solo usa los Authentication-Results con ese authserv-id.
+Si no hay ninguno registrado, los resultados de autenticación del servidor receptor se determinan por el orden de los campos del encabezado.
+Regístrelo solo si el servidor receptor elimina los Authentication-Results con el mismo authserv-id que el correo ya contiene.
+Ej.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>Introduzca un authserv-id sin espacios ni punto y coma.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>Dirección de correo electrónico</value>
   </data>

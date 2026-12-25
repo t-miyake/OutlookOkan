@@ -18,6 +18,7 @@ namespace OutlookOkan.Types
         public bool IsWarnBeforeOpeningAttachmentsThatContainMacros { get; set; }
         public bool IsShowWarningWhenSpoofingRisk { get; set; }
         public bool IsShowWarningWhenDmarcNotImplemented { get; set; }
+        public bool IsExcludeInternalDomainWithoutAuthenticationResults { get; set; }
     }
 
     public sealed class SecurityForReceivedMailMap : ClassMap<SecurityForReceivedMail>
@@ -64,6 +65,9 @@ namespace OutlookOkan.Types
                 .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
 
             _ = Map(m => m.IsShowWarningWhenDmarcNotImplemented).Index(13).TypeConverterOption
+                .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
+
+            _ = Map(m => m.IsExcludeInternalDomainWithoutAuthenticationResults).Index(14).TypeConverterOption
                 .BooleanValues(true, true, "Yes", "Y").TypeConverterOption.BooleanValues(false, true, "No", "N").Default(false);
         }
     }

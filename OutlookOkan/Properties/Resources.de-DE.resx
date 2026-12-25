@@ -884,6 +884,25 @@ Wenn es keinen Empfänger gibt, der den Schlüsselwörtern im E-Mail-Text entspr
   <data name="MailHeaderVerificationFailed" xml:space="preserve">
     <value>Beim Überprüfen des Headers ist ein Fehler aufgetreten.</value>
   </data>
+  <data name="IsExcludeInternalDomainWithoutAuthenticationResults" xml:space="preserve">
+    <value>Keine Warnung für E-Mails anzeigen, die von einer unter "Interner Domäne" registrierten Domäne stammen und keine Authentifizierungsergebnisse des empfangenden Servers (Authentication-Results usw.) enthalten. (Nur verwenden, wenn der empfangende Server E-Mails von außerhalb immer Authentifizierungsergebnisse hinzufügt. Gilt nicht für Exchange-Postfächer.)</value>
+  </data>
+  <data name="MailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Vertrauenswürdiger Server (Header)</value>
+  </data>
+  <data name="AuthservId" xml:space="preserve">
+    <value>authserv-id</value>
+  </data>
+  <data name="SettingExampleMailHeaderAnalysisTrustedAuthservId" xml:space="preserve">
+    <value>Registrieren Sie die authserv-id (z. B. den Hostnamen am Anfang) der Authentication-Results, die der empfangende Server hinzufügt, genau wie im Header geschrieben (Groß-/Kleinschreibung wird beachtet).
+Wenn eine authserv-id registriert ist, verwendet die Header-Analyse nur die Authentication-Results mit dieser authserv-id.
+Ohne Registrierung werden die Authentifizierungsergebnisse des empfangenden Servers anhand der Reihenfolge der Header-Felder bestimmt.
+Registrieren Sie sie nur, wenn der empfangende Server Authentication-Results mit derselben authserv-id löscht, die eine E-Mail bereits enthält.
+z. B.) mx.example.jp</value>
+  </data>
+  <data name="InputAuthservId" xml:space="preserve">
+    <value>Geben Sie eine authserv-id ohne Leerzeichen oder Semikolon ein.</value>
+  </data>
   <data name="MailAddress" xml:space="preserve">
     <value>E-Mail-Adresse</value>
   </data>
