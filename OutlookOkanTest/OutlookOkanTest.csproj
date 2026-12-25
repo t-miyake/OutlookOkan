@@ -69,6 +69,7 @@
     <None Include="TestFiles\暗号化あり_12345_Test.zip" />
     <None Include="TestFiles\暗号化あり_AES_12345_Test.zip" />
     <None Include="TestFiles\暗号化なし.zip" />
+    <None Include="TestFiles\大文字の拡張子.zip" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OutlookOkan\OutlookOkan.csproj">

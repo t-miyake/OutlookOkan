@@ -2882,6 +2882,19 @@ namespace OutlookOkanTest
             Assert.IsFalse(result);
         }
 
+        [DataTestMethod, TestCategory("_ZipTools"), TestCategory("CheckZipIsEncryptedAndGetIncludeExtensions")]
+        [DataRow("ja-JP")]
+        [DataRow("tr-TR")]
+        public void 暗号化ZIP判定_地域の設定が違っても拡張子を同じ小文字にする(string cultureName)
+        {
+            var zipFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"../../../OutlookOkanTest/TestFiles/大文字の拡張子.zip");
+            var zipTools = new ZipFileHandler();
+            var privateObject = new PrivateObject(zipTools);
+            RunWithCulture(cultureName, () => privateObject.Invoke("CheckZipIsEncryptedAndGetIncludeExtensions", zipFile));
+
+            CollectionAssert.AreEqual(new List<string> { ".ini", ".txt" }, (List<string>)privateObject.GetField("IncludeExtensions"));
+        }
+
         #endregion
 
         #region CheckNewVersion

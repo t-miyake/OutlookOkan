@@ -332,7 +332,7 @@ namespace OutlookOkan.Handlers
             var warnings = DetermineWarnings(analysisResults, setting);
             if (setting.IsShowWarningWhenSpoofingRisk)
             {
-                //手動のヘッダ検証では、受信サーバーの認証結果が無いことを設定にかかわらず知らせる。
+                //手動のヘッダ検証では、受信サーバーの認証結果が無いことを設定に関わらず知らせる。
                 if (warnings.Count == 0 && analysisResults["Auth Headers"] == "FALSE") warnings.Add(Warning.NoAuthenticationResults);
                 return warnings;
             }
@@ -383,10 +383,10 @@ namespace OutlookOkan.Handlers
 
             // NONEはFAILとして扱う
             // SOFTFAILなど、PASS以外の結果はすべてFAILとして扱う。(DMARCはPASSだけを認証の成功とするため)
-            spfResult = spfResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
-            spfAlignmentResult = spfAlignmentResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
-            dkimResult = dkimResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
-            dkimAlignmentResult = dkimAlignmentResult.ToUpper() == "PASS" ? "PASS" : "FAIL";
+            spfResult = spfResult.ToUpperInvariant() == "PASS" ? "PASS" : "FAIL";
+            spfAlignmentResult = spfAlignmentResult.ToUpperInvariant() == "PASS" ? "PASS" : "FAIL";
+            dkimResult = dkimResult.ToUpperInvariant() == "PASS" ? "PASS" : "FAIL";
+            dkimAlignmentResult = dkimAlignmentResult.ToUpperInvariant() == "PASS" ? "PASS" : "FAIL";
 
             var key = $"{spfResult}_{spfAlignmentResult}_{dkimResult}_{dkimAlignmentResult}";
 

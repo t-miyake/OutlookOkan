@@ -22,7 +22,7 @@ namespace OutlookOkan.Handlers
         {
             HasHeaderRecord = false,
             MissingFieldFound = null,
-            //読み込む時に区切り文字と間違えないように、「,」か「;」を含む値は引用符で囲む。
+            //読み込む時に区切り文字と間違えないよう、「,」か「;」を含む値は引用符で囲む。
             ShouldQuote = args => ConfigurationFunctions.ShouldQuote(args) || args.Field?.IndexOfAny(new[] { ',', ';' }) >= 0
         };
 
@@ -44,11 +44,9 @@ namespace OutlookOkan.Handlers
             var delimiter = CreateConfig().Delimiter;
             var classMap = (ClassMap)Activator.CreateInstance(classMapType);
 
-            //1列だけの設定には区切り文字が無いため、値に含まれる「,」や「;」を区切り文字と間違えないように、判定しない。
             var columnCount = classMap.MemberMaps.Count;
             if (columnCount == 1) return ParseRecords<T>(classMap, text, delimiter);
 
-            //引用符で囲まれた値に含まれる「,」や「;」は、区切り文字ではないため、取り除いてから探す。
             var unquotedText = Regex.Replace(text, "\"[^\"]*\"", "\"\"");
             var otherDelimiter = new[] { ",", ";" }.FirstOrDefault(x => x != delimiter && unquotedText.Contains(x));
             if (otherDelimiter is null) return ParseRecords<T>(classMap, text, delimiter);

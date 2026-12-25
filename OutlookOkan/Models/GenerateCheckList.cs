@@ -825,7 +825,7 @@ namespace OutlookOkan.Models
 
             if (!generalSetting.EnableForgottenToAttachAlert) return checkList;
 
-            if (checkList.MailBody.ToLower().Contains(Resources.AttachmentsKeyword))
+            if (checkList.MailBody.ToLowerInvariant().Contains(Resources.AttachmentsKeyword))
             {
                 checkList.Alerts.Add(new Alert { AlertMessage = Resources.ForgottenToAttachAlert, IsImportant = true, IsWhite = false, IsChecked = false });
             }
@@ -1202,11 +1202,11 @@ namespace OutlookOkan.Models
                     string formattedSize;
                     if (sizeInKb >= 1 || sizeInKb == 0)
                     {
-                        formattedSize = Math.Round(sizeInKb).ToString("##,###");
+                        formattedSize = Math.Round(sizeInKb).ToString("##,###", CultureInfo.CurrentCulture);
                     }
                     else
                     {
-                        formattedSize = sizeInKb.ToString("0.###");
+                        formattedSize = sizeInKb.ToString("0.###", CultureInfo.CurrentCulture);
                     }
 
                     fileSize = formattedSize + "KB";
@@ -1283,7 +1283,7 @@ namespace OutlookOkan.Models
                         }
                     }
 
-                    if (attachmentsSetting.IsEnableOpenAttachedFiles && attachmentsSetting.TargetAttachmentFileExtensionOfOpen.ToLower().Contains(fileType.ToLower()))
+                    if (attachmentsSetting.IsEnableOpenAttachedFiles && attachmentsSetting.TargetAttachmentFileExtensionOfOpen.ToLowerInvariant().Contains(fileType.ToLowerInvariant()))
                     {
                         //ファイルを開くためにテンポラリディレクトリにコピーして、そのパスを記録
                         tempFilePath = Path.Combine(tempDirectoryPath, fileName);
@@ -1749,8 +1749,6 @@ namespace OutlookOkan.Models
                     IsWhite = false,
                     IsChecked = false
                 });
-
-                return checkList;
             }
 
             return checkList;

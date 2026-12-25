@@ -407,7 +407,7 @@ namespace OutlookOkan
                 //Officeファイル内にマクロが含まれている場合の警告
                 if (_securityForReceivedMail.IsWarnBeforeOpeningAttachmentsThatContainMacros)
                 {
-                    if (OfficeFileHandler.CheckOfficeFileHasVbProject(tempFilePath, Path.GetExtension(attachment.FileName).ToLower()))
+                    if (OfficeFileHandler.CheckOfficeFileHasVbProject(tempFilePath, Path.GetExtension(attachment.FileName).ToLowerInvariant()))
                     {
                         var dialogResult = MessageBox.Show(Properties.Resources.SuspiciousAttachment_macro + Environment.NewLine + Properties.Resources.OpenAttachmentWarning1 + Environment.NewLine + Environment.NewLine + attachment.FileName, Properties.Resources.OpenAttachmentWarning1, MessageBoxButton.YesNo, MessageBoxImage.Exclamation);
                         if (dialogResult == MessageBoxResult.Yes)
@@ -417,15 +417,6 @@ namespace OutlookOkan
                         else
                         {
                             cancel = true;
-                            try
-                            {
-                                File.Delete(tempFilePath);
-                            }
-                            catch (Exception)
-                            {
-                                //Do Nothing.
-                            }
-                            return;
                         }
                     }
                 }
@@ -620,9 +611,9 @@ namespace OutlookOkan
 
                 if (_generalSetting.IsEnableRecipientsAreSortedByDomain)
                 {
-                    checklist.ToAddresses = checklist.ToAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
-                    checklist.CcAddresses = checklist.CcAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
-                    checklist.BccAddresses = checklist.BccAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2)))).ToList();
+                    checklist.ToAddresses = checklist.ToAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
+                    checklist.CcAddresses = checklist.CcAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
+                    checklist.BccAddresses = checklist.BccAddresses.OrderBy(x => x.MailAddress.Substring((int)Math.Sqrt(Math.Pow(x.MailAddress.IndexOf("@", StringComparison.Ordinal), 2))), StringComparer.OrdinalIgnoreCase).ToList();
                 }
 
                 if (checklist.IsCanNotSendMail)
@@ -926,9 +917,9 @@ namespace OutlookOkan
             for (var i = recipients.Count; i >= 1; i--)
             {
                 var recipient = recipients[i];
-                var address = recipient.Address.ToLower();
+                var address = recipient.Address.ToLowerInvariant();
 
-                foreach (var recipientToDelete in autoDeleteRecipients.Select(settings => settings.Recipient.ToLower()))
+                foreach (var recipientToDelete in autoDeleteRecipients.Select(settings => settings.Recipient.ToLowerInvariant()))
                 {
                     if (recipientToDelete.StartsWith("@") && address.EndsWith(recipientToDelete))
                     {
