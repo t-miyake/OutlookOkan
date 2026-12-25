@@ -613,7 +613,13 @@ wird diese Funktion angewendet.</value>
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>Sie können verhindern, dass E-Mails mit Anhängen gesendet werden, oder eine Warnung anzeigen, die empfiehlt, die Datei als Link anzuhängen.
 
-Sie können auch eine Warnung anzeigen oder den Versand einer E-Mail verbieten, wenn eine verschlüsselte ZIP-Datei (ZIP-Datei mit Kennwort) angehängt ist.</value>
+Sie können auch eine Warnung anzeigen oder den Versand einer E-Mail verbieten, wenn eine verschlüsselte ZIP-Datei (ZIP-Datei mit Kennwort) angehängt ist.
+
+Sie können den Versand von E-Mails mit Anhängen auch nur dann verbieten, wenn externe Empfänger enthalten sind. Der Versand wird verboten, wenn mindestens ein Empfänger in To, Cc oder Bcc auf dem Bestätigungsbildschirm als extern eingestuft wird. Dies gilt auch für externe Empfänger, die in der Erlaubnisliste registriert sind.
+
+In HTML-Mails eingebettete Bilder, z. B. Logos in Signaturen, werden ebenfalls als Anhänge eingestuft. Um sie auszuschließen, aktivieren Sie "Eine in eine HTML-Mail eingebettete Datei wird nicht als Anhang behandelt."
+
+Externe Mitglieder einer Verteilerliste werden standardmäßig nicht erkannt. Um sie zu erkennen, aktivieren Sie "Zeigen Sie die Mitglieder einer Exchange-Verteilerliste an." Mitglieder einer Verteilerliste, die in einer anderen Verteilerliste enthalten ist, werden auch bei aktivierter Einstellung nicht erkannt.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>Externer Empfänger</value>
@@ -652,6 +658,9 @@ Wenn der Warntext leer ist, wird auf dem Bestätigungsbildschirm der Standard-Wa
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>Das Versenden ist verboten, wenn eine Datei angehängt ist.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>Der Versand von E-Mails mit Anhängen ist verboten, wenn externe Empfänger enthalten sind.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>Wenn eine Datei angehängt ist, empfiehlt es sich, sie als Link auf dem Bestätigungsbildschirm anzuhängen.</value>
@@ -693,6 +702,9 @@ Wenn die Empfänger und der Name der angehängten Datei nicht übereinstimmen, w
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>Der Versand von E-Mails mit Anhängen ist verboten.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>Der Versand von E-Mails mit Anhängen ist verboten, da externe Empfänger enthalten sind.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>Unverbundene Empfänger und Anhänge.</value>

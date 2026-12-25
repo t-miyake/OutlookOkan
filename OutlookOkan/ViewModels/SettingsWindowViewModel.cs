@@ -948,6 +948,7 @@ namespace OutlookOkan.ViewModels
             {
                 _isAttachmentsProhibited = value;
                 OnPropertyChanged(nameof(IsAttachmentsProhibited));
+                OnPropertyChanged(nameof(IsAttachmentsProhibitedToExternalRecipientsCheckBoxIsEnabled));
                 OnPropertyChanged(nameof(IsWarningWhenAttachedRealFileCheckBoxIsEnabled));
             }
         }
@@ -1012,6 +1013,8 @@ namespace OutlookOkan.ViewModels
         public bool IsWarningWhenEncryptedZipIsAttachedCheckBoxIsEnabled => !IsProhibitedWhenEncryptedZipIsAttached;
 
         public bool IsEnableAllAttachedFilesAreDetectEncryptedZipCheckBoxIsEnabled => IsWarningWhenEncryptedZipIsAttached || IsProhibitedWhenEncryptedZipIsAttached;
+
+        public bool IsAttachmentsProhibitedToExternalRecipientsCheckBoxIsEnabled => !IsAttachmentsProhibited;
 
         public bool IsWarningWhenAttachedRealFileCheckBoxIsEnabled => !IsAttachmentsProhibited;
 
@@ -1872,6 +1875,7 @@ namespace OutlookOkan.ViewModels
             IsShowConfirmationAtSendTaskRequest = _generalSetting[0].IsShowConfirmationAtSendTaskRequest;
             IsAutoCheckAttachments = _generalSetting[0].IsAutoCheckAttachments;
             IsCheckKeywordAndRecipientsIncludeSubject = _generalSetting[0].IsCheckKeywordAndRecipientsIncludeSubject;
+            IsAttachmentsProhibitedToExternalRecipients = _generalSetting[0].IsAttachmentsProhibitedToExternalRecipients;
 
             if (_generalSetting[0].LanguageCode is null) return;
 
@@ -1922,7 +1926,8 @@ namespace OutlookOkan.ViewModels
                     IsCheckNameAndDomainsFromSubject =IsCheckNameAndDomainsFromSubject,
                     IsShowConfirmationAtSendTaskRequest = IsShowConfirmationAtSendTaskRequest,
                     IsAutoCheckAttachments = IsAutoCheckAttachments,
-                    IsCheckKeywordAndRecipientsIncludeSubject = IsCheckKeywordAndRecipientsIncludeSubject
+                    IsCheckKeywordAndRecipientsIncludeSubject = IsCheckKeywordAndRecipientsIncludeSubject,
+                    IsAttachmentsProhibitedToExternalRecipients = IsAttachmentsProhibitedToExternalRecipients
                 }
             };
 
@@ -2227,6 +2232,17 @@ namespace OutlookOkan.ViewModels
             {
                 _isCheckKeywordAndRecipientsIncludeSubject = value;
                 OnPropertyChanged(nameof(IsCheckKeywordAndRecipientsIncludeSubject));
+            }
+        }
+
+        private bool _isAttachmentsProhibitedToExternalRecipients;
+        public bool IsAttachmentsProhibitedToExternalRecipients
+        {
+            get => _isAttachmentsProhibitedToExternalRecipients;
+            set
+            {
+                _isAttachmentsProhibitedToExternalRecipients = value;
+                OnPropertyChanged(nameof(IsAttachmentsProhibitedToExternalRecipients));
             }
         }
 

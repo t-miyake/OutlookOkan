@@ -610,7 +610,13 @@ It is also possible to force all recipients to be converted to Bcc.</value>
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>You can prevent emails with attachments from being sent, or display a warning that recommends attaching the file as a link.
 
-You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached.</value>
+You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached.
+
+You can also prohibit sending emails with attachments only when external recipients are included. Sending is prohibited if at least one recipient in To, Cc, or Bcc is determined to be external on the confirmation window. External recipients registered in the allowlist are also covered.
+
+Images embedded in HTML mail, such as signature logos, are also determined to be attachments. To exclude them, turn on "A file embedded in an HTML mail is not treated as an attachment."
+
+Even if a distribution list has external members, they are not detected by default. To detect them, turn on "Show the members of an Exchange distribution list." Members of a distribution list inside another distribution list are not detected even when this setting is on.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>External recipient</value>
@@ -649,6 +655,9 @@ If the alerting text is blank, the confirmation screen will show the default ale
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>Sending is prohibited when a file is attached.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>Sending e-mail with attachments is prohibited when external recipients are included.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>If a file is attached, it is recommended to attach it as a link on the confirmation window.</value>
@@ -689,6 +698,9 @@ If the recipients and the attached file name do not match, a warning will be dis
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>Sending e-mail with attachments is prohibited.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>Sending e-mail with attachments is prohibited because external recipients are included.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>Unrelated recipients and attachments.</value>

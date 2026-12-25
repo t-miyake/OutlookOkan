@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>你可以防止发送带有附件的电子邮件，或者显示警告，建议将文件作为链接附加。
 
-你也可以在附上加密的ZIP文件（带密码的ZIP文件）时显示警告或禁止发送电子邮件。</value>
+你也可以在附上加密的ZIP文件（带密码的ZIP文件）时显示警告或禁止发送电子邮件。
+
+你也可以仅在包含外部收件人时禁止发送带有附件的电子邮件。只要收件人、抄送人、Bcc中有一个地址在确认屏幕上被判定为外部收件人，就会禁止发送。在允许列表中注册的外部收件人也适用。
+
+签名徽标等嵌入HTML邮件中的图片也会被判定为附件。如要排除，请启用"嵌入HTML邮件中的文件不被视为附件。"。
+
+即使分配列表中有外部成员，默认情况下也无法检测到。如要检测，请启用"显示一个Exchange分配列表的成员。"。另外，分配列表中所包含的其他分配列表的成员，即使启用此设置也无法检测到。</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>外部收件人</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>当附加了一个文件时，禁止发送。</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>当包含外部收件人时，禁止发送带有附件的电子邮件。</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>如果附上文件，建议在确认屏幕上以链接方式附上。</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>禁止发送带有附件的电子邮件。</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>由于包含外部收件人，禁止发送带有附件的电子邮件。</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>不相关的收件人和附件。</value>

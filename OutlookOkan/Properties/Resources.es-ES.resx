@@ -612,7 +612,13 @@ se aplicará esta función.</value>
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>Puede impedir el envío de correos electrónicos con archivos adjuntos o mostrar una advertencia que recomiende adjuntar el archivo como un enlace.
 
-También puede mostrar una advertencia o prohibir el envío de un correo electrónico cuando se adjunta un archivo ZIP cifrado. (archivo ZIP con contraseña.)</value>
+También puede mostrar una advertencia o prohibir el envío de un correo electrónico cuando se adjunta un archivo ZIP cifrado. (archivo ZIP con contraseña.)
+
+También puede prohibir el envío de correos electrónicos con archivos adjuntos solo cuando se incluyan destinatarios externos. El envío se prohíbe si al menos un destinatario de To, Cc o Bcc se considera externo en la pantalla de confirmación. También se aplica a los destinatarios externos registrados en la lista de permisos.
+
+Las imágenes incrustadas en un correo HTML, como los logotipos de las firmas, también se consideran archivos adjuntos. Para excluirlas, active "Un archivo incrustado en un correo HTML no se trata como un adjunto."
+
+Aunque una lista de distribución tenga miembros externos, no se detectan de forma predeterminada. Para detectarlos, active "Mostrar los miembros de una lista de distribución de Exchange." Los miembros de una lista de distribución incluida en otra lista de distribución no se detectan aunque esta opción esté activada.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>Receptor externo</value>
@@ -651,6 +657,9 @@ Si el texto de alerta está en blanco, la pantalla de confirmación mostrará el
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>El envío está prohibido cuando se adjunta un archivo.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>Se prohíbe el envío de correos electrónicos con archivos adjuntos cuando se incluyen destinatarios externos.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>Si se adjunta un archivo, se recomienda adjuntarlo como enlace en la pantalla de confirmación.</value>
@@ -692,6 +701,9 @@ Si los destinatarios y el nombre del archivo adjunto no coinciden, se mostrará 
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>Se prohíbe el envío de correos electrónicos con archivos adjuntos.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>Se prohíbe el envío de correos electrónicos con archivos adjuntos porque se incluyen destinatarios externos.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>Destinatarios y anexos no relacionados.</value>

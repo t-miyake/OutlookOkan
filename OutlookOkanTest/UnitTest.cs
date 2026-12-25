@@ -2981,10 +2981,90 @@ namespace OutlookOkanTest
 
         #region CheckRecipientsAndAttachments
 
-        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
-        public void CheckRecipientsAndAttachments()
+        private static CheckList InvokeCheckRecipientsAndAttachments(CheckList checkList, bool isAttachmentsProhibited, bool isAttachmentsProhibitedToExternalRecipients, params string[] attachmentProhibitedRecipients)
         {
-            //TODO
+            var privateObject = new PrivateObject(new GenerateCheckList());
+            var args = new object[]
+            {
+                checkList, isAttachmentsProhibited, isAttachmentsProhibitedToExternalRecipients, false,
+                attachmentProhibitedRecipients.Select(x => new AttachmentProhibitedRecipients { Recipient = x }).ToList(),
+                new List<RecipientsAndAttachmentsName>(),
+                new List<AttachmentAlertRecipients>()
+            };
+            return (CheckList)privateObject.Invoke("CheckRecipientsAndAttachments", args);
+        }
+
+        private static CheckList CreateCheckListWithAttachment(bool isToExternal, bool isCcExternal, bool isBccExternal)
+        {
+            return new CheckList
+            {
+                Attachments = { new Attachment { FileName = "見積書.xlsx" } },
+                ToAddresses = { new Address { MailAddress = "to@example.com", IsExternal = isToExternal } },
+                CcAddresses = { new Address { MailAddress = "cc@example.com", IsExternal = isCcExternal } },
+                BccAddresses = { new Address { MailAddress = "bcc@example.com", IsExternal = isBccExternal } }
+            };
+        }
+
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        [DataRow(true, false, false, "to@example.com")]
+        [DataRow(false, true, false, "cc@example.com")]
+        [DataRow(false, false, true, "bcc@example.com")]
+        [DataRow(true, true, true, "to@example.com cc@example.com bcc@example.com")]
+        public void 外部の宛先への添付ファイル禁止_外部の宛先あり(bool isToExternal, bool isCcExternal, bool isBccExternal, string expectedRecipients)
+        {
+            var result = InvokeCheckRecipientsAndAttachments(CreateCheckListWithAttachment(isToExternal, isCcExternal, isBccExternal), false, true);
+
+            Assert.IsTrue(result.IsCanNotSendMail);
+            Assert.AreEqual(Resources.AttachmentsProhibitedToExternalRecipientsMessage + "： " + expectedRecipients, result.CanNotSendMailMessage);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_許可リストに登録した外部の宛先も対象()
+        {
+            var checkList = CreateCheckListWithAttachment(true, false, false);
+            checkList.ToAddresses[0].IsWhite = true;
+            checkList.ToAddresses[0].IsSkip = true;
+
+            Assert.IsTrue(InvokeCheckRecipientsAndAttachments(checkList, false, true).IsCanNotSendMail);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_内部の宛先のみ()
+        {
+            Assert.IsFalse(InvokeCheckRecipientsAndAttachments(CreateCheckListWithAttachment(false, false, false), false, true).IsCanNotSendMail);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_添付ファイルなし()
+        {
+            var checkList = CreateCheckListWithAttachment(true, true, true);
+            checkList.Attachments.Clear();
+
+            Assert.IsFalse(InvokeCheckRecipientsAndAttachments(checkList, false, true).IsCanNotSendMail);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_設定オフ()
+        {
+            Assert.IsFalse(InvokeCheckRecipientsAndAttachments(CreateCheckListWithAttachment(true, true, true), false, false).IsCanNotSendMail);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_添付ファイルの全面禁止を優先()
+        {
+            var result = InvokeCheckRecipientsAndAttachments(CreateCheckListWithAttachment(true, false, false), true, true);
+
+            Assert.IsTrue(result.IsCanNotSendMail);
+            Assert.AreEqual(Resources.AttachmentsProhibitedMessage, result.CanNotSendMailMessage);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckRecipientsAndAttachments")]
+        public void 外部の宛先への添付ファイル禁止_内部の宛先のみでも添付ファイル禁止宛先は禁止()
+        {
+            var result = InvokeCheckRecipientsAndAttachments(CreateCheckListWithAttachment(false, false, false), false, true, "to@example.com");
+
+            Assert.IsTrue(result.IsCanNotSendMail);
+            Assert.AreEqual(Resources.AttachmentProhibitedRecipientsMessage + "： to@example.com", result.CanNotSendMailMessage);
         }
 
         #endregion
@@ -3263,6 +3343,53 @@ namespace OutlookOkanTest
 
                 List<string> result = null;
                 RunWithCulture("ja-JP", () => result = InvokeReadCsv(typeof(AttachmentsSetting), filePath));
+
+                CollectionAssert.AreEqual(new List<string> { ToText(record) }, result);
+            });
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", "ja-JP")]
+        [DataRow("de-DE", "de-DE")]
+        [DataRow("de-DE", "ja-JP")]
+        public void CSVの読み書き_外部の宛先への添付ファイル禁止の設定を読み込む(string cultureOnSave, string cultureOnLoad)
+        {
+            var record = new GeneralSetting { IsAttachmentsProhibitedToExternalRecipients = true };
+
+            RunWithTempDirectory(directoryPath =>
+            {
+                var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.CsvFileHandler");
+                var classMapType = typeof(GeneralSetting).Assembly.GetType(typeof(GeneralSetting).FullName + "Map");
+                RunWithCulture(cultureOnSave, () => privateType.InvokeStatic("CreateOrReplaceCsv", classMapType, "test.csv", new List<object> { record }, directoryPath));
+
+                List<string> result = null;
+                RunWithCulture(cultureOnLoad, () => result = InvokeReadCsv(typeof(GeneralSetting), Path.Combine(directoryPath, "test.csv")));
+
+                CollectionAssert.AreEqual(new List<string> { ToText(record) }, result);
+            });
+        }
+
+        [DataTestMethod, TestCategory("CsvFileHandler")]
+        [DataRow("ja-JP", "ja-JP")]
+        [DataRow("de-DE", "de-DE")]
+        [DataRow("de-DE", "ja-JP")]
+        public void CSVの読み込み_外部の宛先への添付ファイル禁止の設定が無い一般設定を読み込む(string cultureOnSave, string cultureOnLoad)
+        {
+            var record = new GeneralSetting { LanguageCode = "ja-JP", IsAutoCheckAttachments = true, IsCheckKeywordAndRecipientsIncludeSubject = true };
+
+            RunWithTempDirectory(directoryPath =>
+            {
+                var filePath = Path.Combine(directoryPath, "test.csv");
+                var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Handlers.CsvFileHandler");
+                var classMapType = typeof(GeneralSetting).Assembly.GetType(typeof(GeneralSetting).FullName + "Map");
+                RunWithCulture(cultureOnSave, () => privateType.InvokeStatic("CreateOrReplaceCsv", classMapType, "test.csv", new List<object> { record }, directoryPath));
+
+                //以前のバージョンで保存した設定には、最後の列が無い。
+                var csv = File.ReadAllText(filePath).TrimEnd();
+                File.WriteAllText(filePath, csv.Substring(0, csv.LastIndexOfAny(new[] { ',', ';' })) + "\r\n", Encoding.UTF8);
+
+                List<string> result = null;
+                RunWithCulture(cultureOnLoad, () => result = InvokeReadCsv(typeof(GeneralSetting), filePath));
 
                 CollectionAssert.AreEqual(new List<string> { ToText(record) }, result);
             });

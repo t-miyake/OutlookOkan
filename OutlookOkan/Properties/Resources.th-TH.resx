@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>คุณสามารถป้องกันไม่ให้ส่งอีเมลพร้อมไฟล์แนบ หรือแสดงคำเตือนที่แนะนำให้แนบไฟล์เป็นลิงก์
 
-คุณยังสามารถแสดงคำเตือนหรือห้ามส่งอีเมลเมื่อมีการแนบไฟล์ ZIP ที่เข้ารหัส (ไฟล์ ZIP พร้อมรหัสผ่าน)</value>
+คุณยังสามารถแสดงคำเตือนหรือห้ามส่งอีเมลเมื่อมีการแนบไฟล์ ZIP ที่เข้ารหัส (ไฟล์ ZIP พร้อมรหัสผ่าน)
+
+คุณยังสามารถห้ามส่งอีเมลพร้อมไฟล์แนบเฉพาะเมื่อมีผู้รับภายนอกรวมอยู่ด้วย การส่งจะถูกห้ามหากมีผู้รับอย่างน้อยหนึ่งรายใน To, Cc หรือ Bcc ที่หน้าจอยืนยันระบุว่าเป็นผู้รับภายนอก รวมถึงผู้รับภายนอกที่ลงทะเบียนในรายการที่อนุญาตด้วย
+
+รูปภาพที่ฝังอยู่ในเมล HTML เช่น โลโก้ในลายเซ็น จะถือว่าเป็นไฟล์แนบด้วย หากต้องการยกเว้น ให้เปิด "ไฟล์ที่ฝังอยู่ในเมล HTML จะไม่ถือว่าเป็นไฟล์แนบ"
+
+แม้รายการแจกจ่ายจะมีสมาชิกภายนอก แต่ตามค่าเริ่มต้นจะตรวจไม่พบ หากต้องการตรวจพบ ให้เปิด "แสดงสมาชิกของรายการแจกจ่าย Exchange" ทั้งนี้ สมาชิกของรายการแจกจ่ายที่อยู่ในรายการแจกจ่ายอื่นจะตรวจไม่พบแม้เปิดการตั้งค่านี้</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>ผู้รับภายนอก</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>ห้ามส่งเมื่อมีการแนบไฟล์</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>ห้ามส่งอีเมลพร้อมไฟล์แนบเมื่อมีผู้รับภายนอกรวมอยู่ด้วย</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>หากมีการแนบไฟล์ ขอแนะนำให้แนบเป็นลิงก์ในหน้าจอยืนยัน</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>ห้ามส่งอีเมลพร้อมไฟล์แนบ</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>ห้ามส่งอีเมลพร้อมไฟล์แนบ เนื่องจากมีผู้รับภายนอกรวมอยู่ด้วย</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>ผู้รับและไฟล์แนบที่ไม่เกี่ยวข้อง</value>

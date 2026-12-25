@@ -972,6 +972,10 @@
                                     <TextBlock Text="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.IsAttachmentsProhibited, Mode=OneWay}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                    <CheckBox Margin="0,0,8,0" IsChecked="{Binding IsAttachmentsProhibitedToExternalRecipients, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" IsEnabled="{Binding IsAttachmentsProhibitedToExternalRecipientsCheckBoxIsEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Text="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.IsAttachmentsProhibitedToExternalRecipients, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" Width="435" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                                     <CheckBox Margin="0,0,8,0" IsChecked="{Binding IsWarningWhenAttachedRealFile, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" IsEnabled="{Binding IsWarningWhenAttachedRealFileCheckBoxIsEnabled, Mode=OneWay, UpdateSourceTrigger=PropertyChanged}" />
                                     <TextBlock Text="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.IsWarningWhenAttachedRealFile, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" Width="435" />
                                 </StackPanel>
@@ -1025,7 +1029,7 @@
                     <GridSplitter Grid.Column="1" />
                     <Grid Grid.Column="2" Width="155" Margin="1,2,8,8">
                         <GroupBox Header="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.SettingExample, Mode=OneWay}" FontSize="11" Padding="3,3,3,3">
-                            <TextBox BorderBrush="White" FontSize="11" TextWrapping="Wrap" Text="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.SettingExampleAttachments, Mode=OneWay}" Padding="0,12,0,0" IsReadOnly="True" />
+                            <TextBox BorderBrush="White" FontSize="11" TextWrapping="Wrap" Text="{Binding Source={x:Static services:ResourceService.Instance}, Path=Resources.SettingExampleAttachments, Mode=OneWay}" Padding="0,12,0,0" IsReadOnly="True" VerticalScrollBarVisibility="Auto" />
                         </GroupBox>
                     </Grid>
                 </Grid>

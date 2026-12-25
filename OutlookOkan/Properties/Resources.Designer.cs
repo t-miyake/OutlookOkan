@@ -304,6 +304,15 @@ namespace OutlookOkan.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Sending e-mail with attachments is prohibited because external recipients are included..
+        /// </summary>
+        public static string AttachmentsProhibitedToExternalRecipientsMessage {
+            get {
+                return ResourceManager.GetString("AttachmentsProhibitedToExternalRecipientsMessage", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to This file is an encrypted ZIP file..
         /// </summary>
         public static string AttatchmentIsEncryptedZip {
@@ -1199,6 +1208,15 @@ namespace OutlookOkan.Properties {
         public static string IsAttachmentsProhibited {
             get {
                 return ResourceManager.GetString("IsAttachmentsProhibited", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Sending e-mail with attachments is prohibited when external recipients are included..
+        /// </summary>
+        public static string IsAttachmentsProhibitedToExternalRecipients {
+            get {
+                return ResourceManager.GetString("IsAttachmentsProhibitedToExternalRecipients", resourceCulture);
             }
         }
         
@@ -2137,7 +2155,9 @@ namespace OutlookOkan.Properties {
         /// <summary>
         ///   Looks up a localized string similar to You can prevent emails with attachments from being sent, or display a warning that recommends attaching the file as a link.
         ///
-        ///You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached..
+        ///You can also display a warning or prohibit sending an email when an encrypted ZIP file (ZIP file with password) is attached.
+        ///
+        ///You can also prohibit sending emails with attachments only when external recipients are included. Sending is prohibited if at least one recipient in To, Cc, or Bcc is determined to be external on the confirmation window. External recipients registered in th [rest of string was truncated]&quot;;.
         /// </summary>
         public static string SettingExampleAttachments {
             get {

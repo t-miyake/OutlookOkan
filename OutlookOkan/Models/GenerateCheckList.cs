@@ -160,7 +160,7 @@ namespace OutlookOkan.Models
             displayNameAndRecipient = ExternalDomainsChangeToBccIfNeeded(item, displayNameAndRecipient, externalDomainsWarningAndAutoChangeToBccSetting, internalDomainList, CountRecipientExternalDomains(displayNameAndRecipient, _checkList.SenderDomain, internalDomainList, true), _checkList.SenderDomain, _checkList.Sender, forceAutoChangeRecipientsToBccSetting);
 
             _checkList = GetRecipient(_checkList, displayNameAndRecipient, alertAddressList, internalDomainList);
-            _checkList = CheckRecipientsAndAttachments(_checkList, attachmentsSetting.IsAttachmentsProhibited, attachmentsSetting.IsWarningWhenAttachedRealFile, attachmentProhibitedRecipientsList, recipientsAndAttachmentsNameList, attachmentAlertRecipientsList);
+            _checkList = CheckRecipientsAndAttachments(_checkList, attachmentsSetting.IsAttachmentsProhibited, generalSetting.IsAttachmentsProhibitedToExternalRecipients, attachmentsSetting.IsWarningWhenAttachedRealFile, attachmentProhibitedRecipientsList, recipientsAndAttachmentsNameList, attachmentAlertRecipientsList);
             _checkList = CheckMailBodyAndRecipient(_checkList, displayNameAndRecipient, nameAndDomainsList, generalSetting.IsCheckNameAndDomainsFromRecipients, generalSetting.IsCheckNameAndDomainsIncludeSubject, generalSetting.IsCheckNameAndDomainsFromSubject);
             _checkList = CheckKeywordAndRecipient(_checkList, displayNameAndRecipient, keywordAndRecipientsList, generalSetting.IsCheckKeywordAndRecipientsIncludeSubject);
             _checkList.RecipientExternalDomainNumAll = CountRecipientExternalDomains(displayNameAndRecipient, _checkList.SenderDomain, internalDomainList, false);
@@ -1859,12 +1859,13 @@ namespace OutlookOkan.Models
         /// </summary>
         /// <param name="checkList">CheckList</param>
         /// <param name="isAttachmentsProhibited">添付ファイル付きのメールを送信を禁止するか否か</param>
+        /// <param name="isAttachmentsProhibitedToExternalRecipients">外部の宛先が含まれている場合に、添付ファイル付きのメールの送信を禁止するか否か</param>
         /// <param name="isWarningWhenAttachedRealFile">実ファイルが添付されている場合、リンクとして添付を推奨する旨の警告を表示する否か</param>
         /// <param name="attachmentProhibitedRecipientsList">添付ファイル禁止宛先設定</param>
         /// <param name="recipientsAndAttachmentsNameList">宛先と添付ファイル名の紐づけ設定</param>
         /// <param name="attachmentAlertRecipientsList">添付ファイル警告宛先と警告文設定</param>
         /// <returns>CheckList</returns>
-        private CheckList CheckRecipientsAndAttachments(CheckList checkList, bool isAttachmentsProhibited, bool isWarningWhenAttachedRealFile, IReadOnlyCollection<AttachmentProhibitedRecipients> attachmentProhibitedRecipientsList, IReadOnlyCollection<RecipientsAndAttachmentsName> recipientsAndAttachmentsNameList, IReadOnlyCollection<AttachmentAlertRecipients> attachmentAlertRecipientsList)
+        private CheckList CheckRecipientsAndAttachments(CheckList checkList, bool isAttachmentsProhibited, bool isAttachmentsProhibitedToExternalRecipients, bool isWarningWhenAttachedRealFile, IReadOnlyCollection<AttachmentProhibitedRecipients> attachmentProhibitedRecipientsList, IReadOnlyCollection<RecipientsAndAttachmentsName> recipientsAndAttachmentsNameList, IReadOnlyCollection<AttachmentAlertRecipients> attachmentAlertRecipientsList)
         {
             if (checkList.Attachments.Count <= 0) return checkList;
 
@@ -1875,6 +1876,19 @@ namespace OutlookOkan.Models
 
                 //添付ファイル付きメールの送信が禁止されているため、これ以上何もしない。
                 return checkList;
+            }
+
+            if (isAttachmentsProhibitedToExternalRecipients)
+            {
+                var externalRecipients = checkList.ToAddresses.Concat(checkList.CcAddresses).Concat(checkList.BccAddresses).Where(address => address.IsExternal).Select(address => address.MailAddress).ToList();
+                if (externalRecipients.Count > 0)
+                {
+                    checkList.IsCanNotSendMail = true;
+                    checkList.CanNotSendMailMessage = Resources.AttachmentsProhibitedToExternalRecipientsMessage + "： " + string.Join(" ", externalRecipients);
+
+                    //外部の宛先が含まれる添付ファイル付きメールの送信が禁止されているため、これ以上何もしない。
+                    return checkList;
+                }
             }
 
             if (attachmentProhibitedRecipientsList.Count > 0)

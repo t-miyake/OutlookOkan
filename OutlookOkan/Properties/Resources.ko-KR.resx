@@ -609,7 +609,13 @@
   <data name="SettingExampleAttachments" xml:space="preserve">
     <value>첨부 파일이 있는 이메일이 전송되지 않도록 하거나 파일을 링크로 첨부할 것을 권장하는 경고를 표시할 수 있습니다.
 
-암호화된 ZIP 파일(암호가 있는 ZIP 파일)이 첨부될 때 경고를 표시하거나 이메일 전송을 금지할 수도 있습니다.</value>
+암호화된 ZIP 파일(암호가 있는 ZIP 파일)이 첨부될 때 경고를 표시하거나 이메일 전송을 금지할 수도 있습니다.
+
+외부 수신자가 포함된 경우에만 첨부 파일이 있는 이메일 전송을 금지할 수도 있습니다. 받는 사람, 참조, 숨은 참조 중 하나라도 확인 화면에서 외부로 판정되는 수신자가 있으면 전송이 금지됩니다. 허용 목록에 등록한 외부 수신자도 대상입니다.
+
+서명의 로고 등 HTML 메일에 포함된 이미지도 첨부 파일로 판정합니다. 제외하려면 "HTML 메일에 포함된 파일은 첨부 파일로 처리되지 않습니다."를 켜십시오.
+
+메일 그룹에 외부 구성원이 있어도 기본적으로는 감지할 수 없습니다. 감지하려면 "Exchange 메일 그룹의 구성원을 표시합니다."를 켜십시오. 단, 메일 그룹 안에 있는 다른 메일 그룹의 구성원은 이 설정을 켜도 감지할 수 없습니다.</value>
   </data>
   <data name="ExternalRecipient" xml:space="preserve">
     <value>외부 수신자</value>
@@ -648,6 +654,9 @@
   </data>
   <data name="IsAttachmentsProhibited" xml:space="preserve">
     <value>파일이 첨부된 상태에서는 전송이 금지됩니다.</value>
+  </data>
+  <data name="IsAttachmentsProhibitedToExternalRecipients" xml:space="preserve">
+    <value>외부 수신자가 포함된 경우 첨부 파일이 있는 이메일 전송이 금지됩니다.</value>
   </data>
   <data name="IsWarningWhenAttachedRealFile" xml:space="preserve">
     <value>파일이 첨부된 경우 확인 화면에서 링크로 첨부하는 것을 권장합니다.</value>
@@ -688,6 +697,9 @@
   </data>
   <data name="AttachmentsProhibitedMessage" xml:space="preserve">
     <value>첨부된 이메일을 보내는 것은 금지되어 있습니다.</value>
+  </data>
+  <data name="AttachmentsProhibitedToExternalRecipientsMessage" xml:space="preserve">
+    <value>외부 수신자가 포함되어 있으므로 첨부 파일이 있는 이메일 전송이 금지되어 있습니다.</value>
   </data>
   <data name="RecipientsAndAttachmentsNameMessage" xml:space="preserve">
     <value>관련 없는 수신자 및 첨부 파일.</value>

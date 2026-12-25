@@ -807,6 +807,7 @@ namespace OutlookOkan
             _generalSetting.IsShowConfirmationAtSendTaskRequest = generalSetting[0].IsShowConfirmationAtSendTaskRequest;
             _generalSetting.IsAutoCheckAttachments = generalSetting[0].IsAutoCheckAttachments;
             _generalSetting.IsCheckKeywordAndRecipientsIncludeSubject = generalSetting[0].IsCheckKeywordAndRecipientsIncludeSubject;
+            _generalSetting.IsAttachmentsProhibitedToExternalRecipients = generalSetting[0].IsAttachmentsProhibitedToExternalRecipients;
         }
 
         /// <summary>

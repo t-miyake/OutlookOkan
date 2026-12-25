@@ -54,6 +54,7 @@ About window
   - Prohibit the sending of emails to the specified destination or domain.
   - Prohibit sending e-mails with attachments to specified destinations or domains.
   - Prohibit sending e-mails with attachments. (can be turned on or off)
+  - Prohibit sending e-mails with attachments when external recipients are included. (can be turned on or off)
   - Prohibit sending email to addresses that are not registered in Contacts. (can be turned on or off)
   - Prohibit the sending of emails containing the specified keyword in the body.
   - Prohibit the sending of mail when the number of destinations (To/Cc) external domains is large.
