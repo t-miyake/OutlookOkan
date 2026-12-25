@@ -1839,6 +1839,29 @@ namespace OutlookOkanTest
             Assert.AreEqual(result[0].NameAndMailAddress, nameAndMailAddress);
         }
 
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetNameAndRecipient")]
+        [DataRow("taro@example.co.jp", "jiro@example.com", "jiro@example.com")]
+        [DataRow("taro", "jiro@example.com", "jiro@example.com")]
+        [DataRow("jiro@example.com", "jiro@EXAMPLE.com", "jiro@example.com")]
+        [DataRow("taro@example.co.jp", "jiro_@example.com", "jiro_@example.com")]
+        [DataRow("taro@example.co.jp", "_jiro@example.com", "_jiro@example.com")]
+        [DataRow("taro@example.co.jp", "/jiro@example.com", "/jiro@example.com")]
+        [DataRow("jiro.@example.com", "jiro.@example.com", "jiro.@example.com")]
+        [DataRow("taro@example.co.jp", "/o=ExchangeLabs/ou=Exchange Administrative Group/cn=Recipients/cn=taro", "taro@example.co.jp")]
+        [DataRow("taro@example.co.jp", "", "taro@example.co.jp")]
+        public void 表示名とメールアドレスを表示用に変換_実際の宛先のメールアドレスを優先する(string name, string address, string expected)
+        {
+            var testRecipient = new TestRecipient { Name = name, Address = address };
+
+            var generateCheckList = new GenerateCheckList();
+            var privateObject = new PrivateObject(generateCheckList);
+            var args = new object[] { testRecipient };
+            var result = (List<NameAndRecipient>)privateObject.Invoke("GetNameAndRecipient", args);
+
+            Assert.AreEqual(expected, result[0].MailAddress);
+            Assert.AreEqual($"{name} ({expected})", result[0].NameAndMailAddress);
+        }
+
         #endregion
 
         #region CheckForgotAttach

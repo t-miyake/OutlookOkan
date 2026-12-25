@@ -24,7 +24,7 @@ namespace OutlookOkanTest.Types
         public Outlook.OlObjectClass Class { get; }
         public Outlook.NameSpace Session { get; }
         public object Parent { get; }
-        public string Address { get; }
+        public string Address { get; set; }
         public Outlook.AddressEntry AddressEntry { get; set; }
         public string AutoResponse { get; set; }
         public Outlook.OlDisplayType DisplayType { get; }

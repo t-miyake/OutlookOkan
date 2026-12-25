@@ -401,16 +401,15 @@ namespace OutlookOkan.Models
             _failedToGetInformationOfRecipientsMailAddressCounter++;
 
             var mailAddress = Resources.FailedToGetInformation + "_" + _failedToGetInformationOfRecipientsMailAddressCounter;
-            if (IsValidEmailAddress(recipient.Name))
-            {
-                mailAddress = recipient.Name;
-            }
-            else
-            {
-                if (IsValidEmailAddress(recipient.Address)) mailAddress = recipient.Address;
-            }
+            if (IsValidEmailAddress(recipient.Name)) mailAddress = recipient.Name;
 
-            if (!IsValidEmailAddress(mailAddress))
+            //表示名が実際の宛先とは別のメールアドレスの場合があるため、実際の宛先を優先する。「@」の前が記号で終わるアドレスなど、IsValidEmailAddressが認識しないものも対象。
+            if (recipient.Address?.Contains("@") == true && !recipient.Address.Equals(mailAddress, StringComparison.OrdinalIgnoreCase)) mailAddress = recipient.Address;
+
+            //ExchangeのCN(X.500)は、SMTPアドレスではない。
+            bool IsSmtpAddress(string address) => address.Contains("@") && !address.StartsWith("/o=", StringComparison.OrdinalIgnoreCase);
+
+            if (!IsSmtpAddress(mailAddress))
             {
                 try
                 {
@@ -446,7 +445,7 @@ namespace OutlookOkan.Models
                 }
             }
 
-            if (!IsValidEmailAddress(mailAddress))
+            if (!IsSmtpAddress(mailAddress))
             {
                 var tempOutlookApp = new Outlook.Application();
                 var tempRecipient = tempOutlookApp.Session.CreateRecipient(recipient.Address);
@@ -496,7 +495,7 @@ namespace OutlookOkan.Models
                 nameAndMailAddress = recipient.Name.Contains($@" ({mailAddress})") ? recipient.Name : recipient.Name + $@" ({mailAddress})";
             }
 
-            if (!IsValidEmailAddress(mailAddress)) mailAddress = nameAndMailAddress;
+            if (!IsSmtpAddress(mailAddress)) mailAddress = nameAndMailAddress;
 
             return new List<NameAndRecipient> { new NameAndRecipient { MailAddress = mailAddress, NameAndMailAddress = nameAndMailAddress } };
         }
