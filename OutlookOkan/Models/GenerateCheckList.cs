@@ -22,6 +22,7 @@ namespace OutlookOkan.Models
         private CheckList _checkList = new CheckList();
         private readonly List<Whitelist> _whitelist = new List<Whitelist>();
         private int _failedToGetInformationOfRecipientsMailAddressCounter;
+        private int _externalRecipientCounter;
 
         public bool IsMeetingItem;
         public bool IsTaskRequestItem;
@@ -569,10 +570,11 @@ namespace OutlookOkan.Models
                     return exchangeDistributionListMembers;
                 }
 
-                var externalRecipientCounter = 1;
                 var tempOutlookApp = new Outlook.Application();
                 foreach (Outlook.AddressEntry member in addressEntries)
                 {
+                    _failedToGetInformationOfRecipientsMailAddressCounter++;
+
                     var tempRecipient = tempOutlookApp.Session.CreateRecipient(member.Address);
                     var mailAddress = Resources.FailedToGetInformation + "_" + _failedToGetInformationOfRecipientsMailAddressCounter;
 
@@ -592,17 +594,22 @@ namespace OutlookOkan.Models
                             }
                             catch (COMException e)
                             {
-                                switch (e.ErrorCode)
+                                if (e.ErrorCode == -2147467260)
                                 {
-                                    case -2147467260:
-                                        //HRESULT:0x80004004 対策
-                                        Thread.Sleep(10);
-                                        errorCount++;
-                                        break;
-                                    case -2147467259:
-                                        mailAddress = Resources.ExternalRecipient + "_" + externalRecipientCounter;
-                                        externalRecipientCounter++;
-                                        break;
+                                    //HRESULT:0x80004004 対策
+                                    Thread.Sleep(10);
+                                    errorCount++;
+                                }
+                                else
+                                {
+                                    if (e.ErrorCode == -2147467259)
+                                    {
+                                        //HRESULT:0x80004005 社外のメンバー
+                                        _externalRecipientCounter++;
+                                        mailAddress = Resources.ExternalRecipient + "_" + _externalRecipientCounter;
+                                    }
+
+                                    break;
                                 }
                             }
                         }
