@@ -48,7 +48,7 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetSenderAndSenderDomain")]
         public void 送信元のアドレスとドメインの取得_通常送信_送信元がExchange以外()
         {
-            const string senderEmailAddress = "test@sample.com";
+            const string senderEmailAddress = "test@example.com";
 
             var testMailItem = new TestMailItem { SenderEmailAddress = senderEmailAddress };
             var checkList = new CheckList();
@@ -86,7 +86,7 @@ namespace OutlookOkanTest
         {
             const string header = "Received: from mail.example.com (mail.example.com [192.0.2.1])\r\n" +
                                   "From: \"Example User\" <user@example.com>\r\n" +
-                                  "To: me@contoso.com\r\n" +
+                                  "To: me@example.co.jp\r\n" +
                                   "Subject: test\r\n";
 
             var result = InvokeValidateEmailHeader(header);
@@ -99,15 +99,15 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("MailHeaderHandler")]
         public void ヘッダ解析_From行が裸のアドレスでもアドレスを抽出()
         {
-            const string header = "From: noreply@notice.microsoft.com\r\n" +
-                                  "To: me@contoso.com\r\n" +
+            const string header = "From: noreply@notice.example.com\r\n" +
+                                  "To: me@example.co.jp\r\n" +
                                   "Subject: test\r\n";
 
             var result = InvokeValidateEmailHeader(header);
 
             Assert.IsNotNull(result);
-            Assert.AreEqual("noreply@notice.microsoft.com", result["From Address"]);
-            Assert.AreEqual("notice.microsoft.com", result["From Domain"]);
+            Assert.AreEqual("noreply@notice.example.com", result["From Address"]);
+            Assert.AreEqual("notice.example.com", result["From Domain"]);
         }
 
         [TestMethod, TestCategory("MailHeaderHandler")]
@@ -1810,8 +1810,8 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetNameAndRecipient")]
         public void 表示名とメールアドレスを表示用に変換_Nameがメールアドレス()
         {
-            const string recipient = "test@sample.com";
-            const string nameAndMailAddress = "test@sample.com (test@sample.com)";
+            const string recipient = "test@example.com";
+            const string nameAndMailAddress = "test@example.com (test@example.com)";
             var testRecipient = new TestRecipient { Name = recipient };
 
             var generateCheckList = new GenerateCheckList();
@@ -2051,26 +2051,26 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetRecipient")]
         public void 宛先を表示リストに格納_警告アドレスあり()
         {
-            const string to1 = "三宅 (miyake@noraneko.co.jp)";
-            const string to2 = "たろう (taro@sample.com)";
-            const string cc1 = "(株)のらねこ (info@noraneko.co.jp)";
+            const string to1 = "三宅 (miyake@example.co.jp)";
+            const string to2 = "たろう (taro@example.com)";
+            const string cc1 = "(株)のらねこ (info@example.co.jp)";
 
             var internalDomainList = new List<InternalDomain>();
 
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = to1,
-                    ["taro@sample.com"] = to2
+                    ["miyake@example.co.jp"] = to1,
+                    ["taro@example.com"] = to2
                 },
-                Cc = { ["info@noraneko.co.jp"] = cc1 }
+                Cc = { ["info@example.co.jp"] = cc1 }
             };
 
             var alertAddressList = new List<AlertAddress>
             {
-                new AlertAddress {TargetAddress = "@sample.com", IsCanNotSend = false}
+                new AlertAddress {TargetAddress = "@example.com", IsCanNotSend = false}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2089,26 +2089,26 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetRecipient")]
         public void 宛先を表示リストに格納_送信禁止アドレスあり()
         {
-            const string to1 = "三宅 (miyake@noraneko.co.jp)";
-            const string to2 = "たろう (taro@sample.com)";
-            const string cc1 = "(株)のらねこ (info@noraneko.co.jp)";
+            const string to1 = "三宅 (miyake@example.co.jp)";
+            const string to2 = "たろう (taro@example.com)";
+            const string cc1 = "(株)のらねこ (info@example.co.jp)";
 
             var internalDomainList = new List<InternalDomain>();
 
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = to1,
-                    ["taro@sample.com"] = to2
+                    ["miyake@example.co.jp"] = to1,
+                    ["taro@example.com"] = to2
                 },
-                Cc = { ["info@noraneko.co.jp"] = cc1 }
+                Cc = { ["info@example.co.jp"] = cc1 }
             };
 
             var alertAddressList = new List<AlertAddress>
             {
-                new AlertAddress {TargetAddress = "@sample.com", Message = "", IsCanNotSend = true}
+                new AlertAddress {TargetAddress = "@example.com", Message = "", IsCanNotSend = true}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2127,23 +2127,23 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("GetRecipient")]
         public void 宛先を表示リストに格納_内部ドメイン設定あり()
         {
-            const string to1 = "三宅 (miyake@noraneko.co.jp)";
-            const string to2 = "たろう (taro@sample.com)";
-            const string cc1 = "(株)のらねこ (info@noraneko.co.jp)";
-            const string bcc1 = "次郎 (jiro@sample.com)";
+            const string to1 = "三宅 (miyake@example.co.jp)";
+            const string to2 = "たろう (taro@example.com)";
+            const string cc1 = "(株)のらねこ (info@example.co.jp)";
+            const string bcc1 = "次郎 (jiro@example.com)";
 
-            var internalDomainList = new List<InternalDomain> { new InternalDomain { Domain = "@sample.com" } };
+            var internalDomainList = new List<InternalDomain> { new InternalDomain { Domain = "@example.com" } };
 
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = to1,
-                    ["taro@sample.com"] = to2
+                    ["miyake@example.co.jp"] = to1,
+                    ["taro@example.com"] = to2
                 },
-                Cc = { ["info@noraneko.co.jp"] = cc1 },
-                Bcc = { ["jiro@sample2.com"] = bcc1 }
+                Cc = { ["info@example.co.jp"] = cc1 },
+                Bcc = { ["jiro@example.net"] = bcc1 }
             };
 
             var alertAddressList = new List<AlertAddress>();
@@ -2203,14 +2203,14 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckMailBodyAndRecipient")]
         public void 名称と宛先の紐づけ確認_警告あり()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.com"] = "たろう (taro@sample.com)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@example.com"] = "たろう (taro@example.com)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var nameAndDomainsList = new List<NameAndDomains>
             {
-                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge"}
+                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2218,20 +2218,20 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, nameAndDomainsList, false, false, false };
             var result = (CheckList)privateObject.Invoke("CheckMailBodyAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, "たろう (taro@sample.com)" + " : " + Resources.IsAlertAddressMaybeIrrelevant);
+            Assert.AreEqual(result.Alerts[0].AlertMessage, "たろう (taro@example.com)" + " : " + Resources.IsAlertAddressMaybeIrrelevant);
         }
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckMailBodyAndRecipient")]
         public void 名称と宛先の紐づけ確認_警告なし()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.com"] = "たろう (taro@sample.com)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@example.com"] = "たろう (taro@example.com)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var nameAndDomainsList = new List<NameAndDomains>
             {
-                new NameAndDomains {Name = "ふがふが株式会社", Domain = "@sample.fugafuga"}
+                new NameAndDomains {Name = "ふがふが株式会社", Domain = "@sample.fugafuga.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2245,14 +2245,14 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckMailBodyAndRecipient")]
         public void 名称と宛先の紐づけ確認_ドメインからも探すオプション有効_警告あり()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var nameAndDomainsList = new List<NameAndDomains>
             {
-                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge"}
+                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2260,20 +2260,20 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, nameAndDomainsList, true, false, false };
             var result = (CheckList)privateObject.Invoke("CheckMailBodyAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, $"たろう (taro@sample.hogehoge) : {Resources.CanNotFindTheLinkedName} (ほげほげ株式会社)");
+            Assert.AreEqual(result.Alerts[0].AlertMessage, $"たろう (taro@sample.hogehoge.example) : {Resources.CanNotFindTheLinkedName} (ほげほげ株式会社)");
         }
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckMailBodyAndRecipient")]
         public void 名称と宛先の紐づけ確認_ドメインからも探すオプション有効_警告なし()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var nameAndDomainsList = new List<NameAndDomains>
             {
-                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge"}
+                new NameAndDomains {Name = "ほげほげ株式会社", Domain = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2290,14 +2290,14 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告なし()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2311,14 +2311,14 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告あり()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hoge"] = "たろう (taro@sample.hoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hoge.example"] = "たろう (taro@sample.hoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2326,21 +2326,21 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, keywordAndRecipientList, false };
             var result = (CheckList)privateObject.Invoke("CheckKeywordAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample.hogehoge" + Resources.KeywordAndRecipientsAlert3);
+            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample.hogehoge.example" + Resources.KeywordAndRecipientsAlert3);
         }
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告あり_N対1()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hoge"] = "たろう (taro@sample.hoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hoge.example"] = "たろう (taro@sample.hoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほーげ株式会社", Recipient = "@sample.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほーげ株式会社", Recipient = "@sample.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2348,21 +2348,21 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, keywordAndRecipientList, false };
             var result = (CheckList)privateObject.Invoke("CheckKeywordAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample.hogehoge" + Resources.KeywordAndRecipientsAlert3);
+            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample.hogehoge.example" + Resources.KeywordAndRecipientsAlert3);
         }
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告あり_1対N()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2370,21 +2370,21 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, keywordAndRecipientList, false };
             var result = (CheckList)privateObject.Invoke("CheckKeywordAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample2.hogehoge" + Resources.KeywordAndRecipientsAlert3);
+            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample2.hogehoge.example" + Resources.KeywordAndRecipientsAlert3);
         }
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告なし_1対N()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)", ["jiro@sample2.hogehoge"] = "次郎 (taro@sample2.hogehoge)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)", ["jiro@sample2.hogehoge.example"] = "次郎 (taro@sample2.hogehoge.example)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2398,16 +2398,16 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告なし_N対N_A()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社、ほーげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社、ほーげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)", ["jiro@sample2.hogehoge"] = "次郎 (taro@sample2.hogehoge)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)", ["jiro@sample2.hogehoge.example"] = "次郎 (taro@sample2.hogehoge.example)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2421,16 +2421,16 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告なし_N対N_B()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)", ["jiro@sample2.hogehoge"] = "次郎 (taro@sample2.hogehoge)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)", ["jiro@sample2.hogehoge.example"] = "次郎 (taro@sample2.hogehoge.example)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2444,16 +2444,16 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("CheckKeywordAndRecipient")]
         public void キーワードと宛先の紐づけ確認_警告あり_N対N()
         {
-            var testCheckList = new CheckList { SenderDomain = "@noraneko.co.jp", MailBody = "ほげほげ株式会社" };
+            var testCheckList = new CheckList { SenderDomain = "@example.co.jp", MailBody = "ほげほげ株式会社" };
             var displayNameAndRecipient = new DisplayNameAndRecipient
             {
-                All = { ["taro@sample.hogehoge"] = "たろう (taro@sample.hogehoge)", ["info@noraneko.co.jp"] = "(株)のらねこ (info@noraneko.co.jp)" }
+                All = { ["taro@sample.hogehoge.example"] = "たろう (taro@sample.hogehoge.example)", ["info@example.co.jp"] = "(株)のらねこ (info@example.co.jp)" }
             };
             var keywordAndRecipientList = new List<KeywordAndRecipients>
             {
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge"},
-                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge"}
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほ-げ株式会社", Recipient = "@sample.hogehoge.example"},
+                new KeywordAndRecipients {Keyword = "ほげほげ株式会社", Recipient = "@sample2.hogehoge.example"}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2461,7 +2461,7 @@ namespace OutlookOkanTest
             var args = new object[] { testCheckList, displayNameAndRecipient, keywordAndRecipientList, false };
             var result = (CheckList)privateObject.Invoke("CheckKeywordAndRecipient", args);
 
-            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample2.hogehoge" + Resources.KeywordAndRecipientsAlert3);
+            Assert.AreEqual(result.Alerts[0].AlertMessage, Resources.KeywordAndRecipientsAlert1 + "ほげほげ株式会社" + Resources.KeywordAndRecipientsAlert2 + "@sample2.hogehoge.example" + Resources.KeywordAndRecipientsAlert3);
         }
 
         #endregion
@@ -2477,15 +2477,15 @@ namespace OutlookOkanTest
             {
                 All =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["test@noraneko.co.jp"] = "test",
-                    ["test2@noraneko.co.jp"] = "test2"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["test@example.co.jp"] = "test",
+                    ["test2@example.co.jp"] = "test2"
                 }
             };
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
-            var args = new object[] { testDisplayNameAndRecipient, "@noraneko.co.jp", internalDomainList, false };
+            var args = new object[] { testDisplayNameAndRecipient, "@example.co.jp", internalDomainList, false };
             var result = (int)privateObject.Invoke("CountRecipientExternalDomains", args);
 
             Assert.AreEqual(result, 0);
@@ -2500,15 +2500,15 @@ namespace OutlookOkanTest
             {
                 All =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["sample@sample.com"] = "サンプル太郎",
-                    ["sample@sample2.com"] = "サンプル次郎"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["sample@example.com"] = "サンプル太郎",
+                    ["sample@example.net"] = "サンプル次郎"
                 }
             };
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
-            var args = new object[] { testDisplayNameAndRecipient, "@noraneko.co.jp", internalDomainList, false };
+            var args = new object[] { testDisplayNameAndRecipient, "@example.co.jp", internalDomainList, false };
             var result = (int)privateObject.Invoke("CountRecipientExternalDomains", args);
 
             Assert.AreEqual(result, 2);
@@ -2519,26 +2519,26 @@ namespace OutlookOkanTest
         {
             var internalDomainList = new List<InternalDomain>
             {
-                new InternalDomain {Domain = "@sample4.com"},
-                new InternalDomain {Domain = "@sample5.com"}
+                new InternalDomain {Domain = "@sample4.example"},
+                new InternalDomain {Domain = "@sample5.example"}
             };
 
             var testDisplayNameAndRecipient = new DisplayNameAndRecipient
             {
                 All =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["sample@sample.com"] = "サンプル太郎",
-                    ["sample@sample2.com"] = "サンプル次郎",
-                    ["sample@sample3.com"] = "サンプル三郎",
-                    ["sample@sample4.com"] = "サンプル四郎",
-                    ["sample@sample5.com"] = "サンプル五郎"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["sample@example.com"] = "サンプル太郎",
+                    ["sample@example.net"] = "サンプル次郎",
+                    ["sample@sample3.example"] = "サンプル三郎",
+                    ["sample@sample4.example"] = "サンプル四郎",
+                    ["sample@sample5.example"] = "サンプル五郎"
                 }
             };
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
-            var args = new object[] { testDisplayNameAndRecipient, "@noraneko.co.jp", internalDomainList, false };
+            var args = new object[] { testDisplayNameAndRecipient, "@example.co.jp", internalDomainList, false };
             var result = (int)privateObject.Invoke("CountRecipientExternalDomains", args);
 
             Assert.AreEqual(result, 3);
@@ -2604,9 +2604,9 @@ namespace OutlookOkanTest
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["sample@sample.com"] = "サンプル太郎",
-                    ["sample@sample2.com"] = "サンプル次郎"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["sample@example.com"] = "サンプル太郎",
+                    ["sample@example.net"] = "サンプル次郎"
                 }
             };
             const int deferredMinutes = 5;
@@ -2630,17 +2630,17 @@ namespace OutlookOkanTest
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["sample@sample.com"] = "サンプル太郎 (sample@sample.com)",
-                    ["sample@sample2.com"] = "サンプル次郎"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["sample@example.com"] = "サンプル太郎 (sample@example.com)",
+                    ["sample@example.net"] = "サンプル次郎"
                 }
             };
             const int targetDeferredMinutes = 10;
             var testDeferredDeliveryMinutes = new List<DeferredDeliveryMinutes>
             {
                 new DeferredDeliveryMinutes {TargetAddress = "@", DeferredMinutes = 3},
-                new DeferredDeliveryMinutes {TargetAddress = "@sample.com", DeferredMinutes = 5},
-                new DeferredDeliveryMinutes {TargetAddress = "sample@sample2.com", DeferredMinutes = targetDeferredMinutes}
+                new DeferredDeliveryMinutes {TargetAddress = "@example.com", DeferredMinutes = 5},
+                new DeferredDeliveryMinutes {TargetAddress = "sample@example.net", DeferredMinutes = targetDeferredMinutes}
             };
 
             var generateCheckList = new GenerateCheckList();
@@ -2658,12 +2658,12 @@ namespace OutlookOkanTest
             {
                 To =
                 {
-                    ["miyake@noraneko.co.jp"] = "Takafumi Miyake",
-                    ["sample@noraneko.co.jp"] = "サンプル太郎",
-                    ["sample2@noraneko.co.jp"] = "サンプル次郎"
+                    ["miyake@example.co.jp"] = "Takafumi Miyake",
+                    ["sample@example.co.jp"] = "サンプル太郎",
+                    ["sample2@example.co.jp"] = "サンプル次郎"
                 },
-                Cc = { ["miyake@noraneko.co.jp"] = "Takafumi Miyake" },
-                Bcc = { ["info@noraneko.co.jp"] = "Takafumi Miyake" },
+                Cc = { ["miyake@example.co.jp"] = "Takafumi Miyake" },
+                Bcc = { ["info@example.co.jp"] = "Takafumi Miyake" },
             };
 
             var testDeferredDeliveryMinutes = new List<DeferredDeliveryMinutes>
@@ -2863,14 +2863,14 @@ namespace OutlookOkanTest
         public void 自動Bcc変換_設定有効_対象あり()
         {
             var displayNameAndRecipient = new DisplayNameAndRecipient();
-            displayNameAndRecipient.To.Add("sample1@sample.com", "サンプル太郎");
-            displayNameAndRecipient.To.Add("sample1@externalsample.com", "サンプルサンプル太郎");
-            displayNameAndRecipient.To.Add("sample2@externalsample.com", "サンプルサンプル次郎");
-            displayNameAndRecipient.To.Add("sample3@externalsample.com", "サンプルサンプル三郎");
-            displayNameAndRecipient.Cc.Add("sample1@sample2.com", "サンプル2太郎");
-            displayNameAndRecipient.Cc.Add("sample1@sample3.com", "サンプル3太郎");
-            displayNameAndRecipient.Cc.Add("miyake@noraneko.co.jp", "みやけ");
-            displayNameAndRecipient.Bcc.Add("sample1@samplesamplesample.com", "BccSample太郎");
+            displayNameAndRecipient.To.Add("sample1@example.com", "サンプル太郎");
+            displayNameAndRecipient.To.Add("sample1@example.org", "サンプルサンプル太郎");
+            displayNameAndRecipient.To.Add("sample2@example.org", "サンプルサンプル次郎");
+            displayNameAndRecipient.To.Add("sample3@example.org", "サンプルサンプル三郎");
+            displayNameAndRecipient.Cc.Add("sample1@example.net", "サンプル2太郎");
+            displayNameAndRecipient.Cc.Add("sample1@sample3.example", "サンプル3太郎");
+            displayNameAndRecipient.Cc.Add("miyake@example.co.jp", "みやけ");
+            displayNameAndRecipient.Bcc.Add("sample1@samplesamplesample.example", "BccSample太郎");
 
             var externalDomainsWarningAndAutoChangeToBccSettings = new ExternalDomainsWarningAndAutoChangeToBcc
             {
@@ -2881,11 +2881,11 @@ namespace OutlookOkanTest
             };
             var internalDomains = new List<InternalDomain>
             {
-                new InternalDomain {Domain = "@sample.com"}, new InternalDomain {Domain = "@sample2.com"}
+                new InternalDomain {Domain = "@example.com"}, new InternalDomain {Domain = "@example.net"}
             };
             const int externalDomainNumToAndCc = 4;
-            const string senderDomain = "@noraneko.co.jp";
-            const string senderMailAddress = "miyake@noraneko.co.jp";
+            const string senderDomain = "@example.co.jp";
+            const string senderMailAddress = "miyake@example.co.jp";
             var forceAutoChangeRecipientsToBccSetting = new ForceAutoChangeRecipientsToBcc();
 
             var generateCheckList = new GenerateCheckList();
@@ -2902,13 +2902,13 @@ namespace OutlookOkanTest
         public void 自動Bcc変換_設定有効_対象あり_Toが0になる場合()
         {
             var displayNameAndRecipient = new DisplayNameAndRecipient();
-            displayNameAndRecipient.To.Add("sample1@externalsample.com", "サンプルサンプル太郎");
-            displayNameAndRecipient.To.Add("sample2@externalsample.com", "サンプルサンプル次郎");
-            displayNameAndRecipient.To.Add("sample3@externalsample.com", "サンプルサンプル三郎");
-            displayNameAndRecipient.Cc.Add("sample1@sample2.com", "サンプル2太郎");
-            displayNameAndRecipient.Cc.Add("sample1@sample3.com", "サンプル3太郎");
-            displayNameAndRecipient.Cc.Add("miyake@noraneko.co.jp", "みやけ");
-            displayNameAndRecipient.Bcc.Add("sample1@samplesamplesample.com", "BccSample太郎");
+            displayNameAndRecipient.To.Add("sample1@example.org", "サンプルサンプル太郎");
+            displayNameAndRecipient.To.Add("sample2@example.org", "サンプルサンプル次郎");
+            displayNameAndRecipient.To.Add("sample3@example.org", "サンプルサンプル三郎");
+            displayNameAndRecipient.Cc.Add("sample1@example.net", "サンプル2太郎");
+            displayNameAndRecipient.Cc.Add("sample1@sample3.example", "サンプル3太郎");
+            displayNameAndRecipient.Cc.Add("miyake@example.co.jp", "みやけ");
+            displayNameAndRecipient.Bcc.Add("sample1@samplesamplesample.example", "BccSample太郎");
 
             var externalDomainsWarningAndAutoChangeToBccSettings = new ExternalDomainsWarningAndAutoChangeToBcc
             {
@@ -2919,11 +2919,11 @@ namespace OutlookOkanTest
             };
             var internalDomains = new List<InternalDomain>
             {
-                new InternalDomain {Domain = "@sample.com"}, new InternalDomain {Domain = "@sample2.com"}
+                new InternalDomain {Domain = "@example.com"}, new InternalDomain {Domain = "@example.net"}
             };
             const int externalDomainNumToAndCc = 4;
-            const string senderDomain = "@noraneko.co.jp";
-            const string senderMailAddress = "miyake@noraneko.co.jp";
+            const string senderDomain = "@example.co.jp";
+            const string senderMailAddress = "miyake@example.co.jp";
             var forceAutoChangeRecipientsToBccSetting = new ForceAutoChangeRecipientsToBcc();
 
             var generateCheckList = new GenerateCheckList();
@@ -2944,7 +2944,7 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("IsValidEmailAddress")]
         public void メールアドレス判定_普通のメールアドレス()
         {
-            const string mailAddress = "mike@neko.email";
+            const string mailAddress = "mike@neko.example";
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
@@ -2956,7 +2956,7 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("IsValidEmailAddress")]
         public void メールアドレス判定_メールアドレスでないもの()
         {
-            const string mailAddress = "mike@neko.email.";
+            const string mailAddress = "mike@neko.example.";
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
@@ -2968,7 +2968,7 @@ namespace OutlookOkanTest
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("IsValidEmailAddress")]
         public void メールアドレス判定_RFC違反のキャリアアドレス()
         {
-            const string mailAddress = "mike..@neko.email.";
+            const string mailAddress = "mike..@neko.example.";
 
             var generateCheckList = new GenerateCheckList();
             var privateObject = new PrivateObject(generateCheckList);
