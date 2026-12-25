@@ -2884,6 +2884,28 @@ namespace OutlookOkanTest
 
         #endregion
 
+        #region CheckNewVersion
+
+        [DataTestMethod, TestCategory("CheckNewVersion")]
+        [DataRow("2.8.4.00", "2.8.4.0", false)]
+        [DataRow("2.8.4.00\n", "2.8.4.0", false)]
+        [DataRow("2.8.3.2", "2.8.4.0", false)]
+        [DataRow("2.8.3.11", "2.8.4.0", false)]
+        [DataRow("2.8.4.10", "2.8.4.0", true)]
+        [DataRow("2.8.5.00\n", "2.8.4.0", true)]
+        [DataRow("2.10.0.00", "2.9.0.0", true)]
+        [DataRow("3.0.0.00", "2.10.0.0", true)]
+        [DataRow("2.8.5.00", "92.8.4.0", false)]
+        public void 新しいバージョンの確認_番号の区切りごとに比べる(string versionFile, string currentVersion, bool expected)
+        {
+            var privateType = new PrivateType("OutlookOkan", "OutlookOkan.Models.CheckNewVersion");
+            var result = (bool)privateType.InvokeStatic("IsNewVersion", versionFile, new Version(currentVersion));
+
+            Assert.AreEqual(expected, result);
+        }
+
+        #endregion
+
         #region CsvFileHandler
 
         private static void RunWithCulture(string cultureName, Action action)

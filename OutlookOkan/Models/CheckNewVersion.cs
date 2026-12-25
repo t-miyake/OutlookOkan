@@ -25,9 +25,7 @@ namespace OutlookOkan.Models
                     var versionFile = client.DownloadString("https://raw.githubusercontent.com/t-miyake/OutlookOkan/master/version");
                     if (string.IsNullOrEmpty(versionFile)) return false;
 
-                    var fetchedVersion = int.Parse(versionFile.Replace(".", ""));
-                    return fetchedVersion > GetCurrentVersion();
-
+                    return IsNewVersion(versionFile, Assembly.GetExecutingAssembly().GetName().Version);
                 }
                 catch (Exception)
                 {
@@ -37,13 +35,15 @@ namespace OutlookOkan.Models
         }
 
         /// <summary>
-        /// 現在使用しているアドインのバージョンを取得する。
+        /// 公開されているバージョンが、現在使用しているアドインのバージョンより新しいか否かを返す。
         /// </summary>
-        /// <returns>現在使用しているアドインのバージョン</returns>
-        private int GetCurrentVersion()
+        /// <param name="versionFile">公開されているversionファイルの内容</param>
+        /// <param name="currentVersion">現在使用しているアドインのバージョン</param>
+        /// <returns>新しいか否か</returns>
+        private static bool IsNewVersion(string versionFile, Version currentVersion)
         {
-            var assemblyName = Assembly.GetExecutingAssembly().GetName();
-            return int.Parse(assemblyName.Version.Major.ToString() + assemblyName.Version.Minor.ToString() + assemblyName.Version.Build.ToString() + assemblyName.Version.Revision.ToString());
+            //2.8.3.1.1以前は番号の数字をつなげて比べるため、versionファイルは2.8.4.00のように4つ目を2桁で書く。
+            return Version.Parse(versionFile) > currentVersion;
         }
     }
 }
