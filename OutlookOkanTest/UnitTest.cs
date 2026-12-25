@@ -2773,6 +2773,93 @@ namespace OutlookOkanTest
         #region ExternalDomainsChangeToBccIfNeeded
 
         [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("ExternalDomainsChangeToBccIfNeeded")]
+        public void 自動Bcc変換_内部ドメインの大文字と小文字を区別しない()
+        {
+            var displayNameAndRecipient = new DisplayNameAndRecipient
+            {
+                To = { ["to@Example.com"] = "to@Example.com", ["to@example.org"] = "to@example.org" },
+                Cc = { ["cc@EXAMPLE.com"] = "cc@EXAMPLE.com", ["cc@example.org"] = "cc@example.org" }
+            };
+            var internalDomains = new List<InternalDomain> { new InternalDomain { Domain = "@example.com" } };
+
+            var privateObject = new PrivateObject(new GenerateCheckList());
+            var args = new object[] { null, displayNameAndRecipient, new ExternalDomainsWarningAndAutoChangeToBcc(), internalDomains, 1, "@example.co.jp", "sender@example.co.jp", new ForceAutoChangeRecipientsToBcc { IsForceAutoChangeRecipientsToBcc = true } };
+            var result = (DisplayNameAndRecipient)privateObject.Invoke("ExternalDomainsChangeToBccIfNeeded", new[] { typeof(Outlook.MailItem), typeof(DisplayNameAndRecipient), typeof(ExternalDomainsWarningAndAutoChangeToBcc), typeof(List<InternalDomain>), typeof(int), typeof(string), typeof(string), typeof(ForceAutoChangeRecipientsToBcc) }, args, new[] { typeof(Outlook.MailItem) });
+
+            CollectionAssert.AreEqual(new[] { "to@Example.com" }, result.To.Keys);
+            CollectionAssert.AreEqual(new[] { "cc@EXAMPLE.com" }, result.Cc.Keys);
+            CollectionAssert.AreEquivalent(new[] { "to@example.org", "cc@example.org" }, result.Bcc.Keys);
+        }
+
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("ExternalDomainsChangeToBccIfNeeded")]
+        [DataRow(true, 0, 3)]
+        [DataRow(false, 1, 1)]
+        public void 自動Bcc変換_変換した後も内部ドメインの宛先は内部と判定する(bool isIncludeInternalDomain, int expectedCcCount, int expectedBccCount)
+        {
+            const string senderDomain = "@example.co.jp";
+            const string senderMailAddress = "sender@example.co.jp";
+            var displayNameAndRecipient = new DisplayNameAndRecipient
+            {
+                To = { [senderMailAddress] = senderMailAddress },
+                Cc = { ["cc@example.com"] = "cc@example.com" },
+                Bcc = { ["bcc@example.org"] = "bcc@example.org" }
+            };
+            var internalDomains = new List<InternalDomain> { new InternalDomain { Domain = "@example.com" }, new InternalDomain { Domain = senderDomain } };
+            var forceAutoChangeRecipientsToBccSetting = new ForceAutoChangeRecipientsToBcc { IsForceAutoChangeRecipientsToBcc = true, IsIncludeInternalDomain = isIncludeInternalDomain };
+
+            var privateObject = new PrivateObject(new GenerateCheckList());
+            var args = new object[] { null, displayNameAndRecipient, new ExternalDomainsWarningAndAutoChangeToBcc(), internalDomains, 0, senderDomain, senderMailAddress, forceAutoChangeRecipientsToBccSetting };
+            var converted = (DisplayNameAndRecipient)privateObject.Invoke("ExternalDomainsChangeToBccIfNeeded", new[] { typeof(Outlook.MailItem), typeof(DisplayNameAndRecipient), typeof(ExternalDomainsWarningAndAutoChangeToBcc), typeof(List<InternalDomain>), typeof(int), typeof(string), typeof(string), typeof(ForceAutoChangeRecipientsToBcc) }, args, new[] { typeof(Outlook.MailItem) });
+            var result = (CheckList)privateObject.Invoke("GetRecipient", new object[] { new CheckList(), converted, new List<AlertAddress>(), internalDomains });
+
+            Assert.AreEqual(expectedCcCount, result.CcAddresses.Count);
+            Assert.AreEqual(expectedBccCount, result.BccAddresses.Count);
+            var external = result.ToAddresses.Concat(result.CcAddresses).Concat(result.BccAddresses).Where(x => x.IsExternal).Select(x => x.MailAddress).ToList();
+            CollectionAssert.AreEqual(new List<string> { "bcc@example.org" }, external);
+            Assert.AreEqual(2, internalDomains.Count);
+        }
+
+        [DataTestMethod, TestCategory("_GenerateCheckList"), TestCategory("ExternalDomainsChangeToBccIfNeeded")]
+        [DataRow("社外のメンバーがいない配布リストは変換しない", false, "1:list=a@example.co.jp,b@example.co.jp;1:c@example.com", "list:1;c@example.com:3", "a@example.co.jp,b@example.co.jp", "", "c@example.com")]
+        [DataRow("社外のメンバーが1人いれば配布リスト全体を変換する", false, "1:list=a@example.co.jp,b@example.co.jp,c@example.com;1:d@example.co.jp", "list:3;d@example.co.jp:1", "d@example.co.jp", "", "a@example.co.jp,b@example.co.jp,c@example.com")]
+        [DataRow("社外のメンバーが2人以上でも終わる", false, "2:list=c@example.com,d@example.com,a@example.co.jp;1:b@example.co.jp", "list:3;b@example.co.jp:1", "b@example.co.jp", "", "a@example.co.jp,c@example.com,d@example.com")]
+        [DataRow("アドレスを取得できないメンバーの文字列を宛先に追加しない", false, "1:list=社外アドレス_1,社外アドレス_2;1:a@example.co.jp", "list:3;a@example.co.jp:1", "a@example.co.jp", "", "社外アドレス_1,社外アドレス_2")]
+        [DataRow("直接指定した社内の宛先は配布リストに含まれていても残す", false, "1:list=a@example.co.jp,c@example.com;1:a@example.co.jp", "list:3;a@example.co.jp:1", "a@example.co.jp", "", "c@example.com")]
+        [DataRow("Toが無くなる場合は送信者をToに追加する", false, "1:list=a@example.co.jp,c@example.com", "list:3;sender@example.co.jp:1", "sender@example.co.jp", "", "a@example.co.jp,c@example.com")]
+        [DataRow("内部ドメインも対象に含める場合は全て変換する", true, "1:list=a@example.co.jp,b@example.co.jp;2:d@example.co.jp", "list:3;d@example.co.jp:3;sender@example.co.jp:1", "sender@example.co.jp", "", "a@example.co.jp,b@example.co.jp,d@example.co.jp")]
+        [DataRow("同じ宛先がToとCcの両方にある場合はどちらも変換する", false, "1:c@example.com;2:c@example.com;1:a@example.co.jp", "c@example.com:3;c@example.com:3;a@example.co.jp:1", "a@example.co.jp", "", "c@example.com")]
+        [DataRow("元からBccの宛先は変換しない", false, "3:list=a@example.co.jp,c@example.com;2:b@example.co.jp;1:d@example.co.jp", "list:3;b@example.co.jp:2;d@example.co.jp:1", "d@example.co.jp", "b@example.co.jp", "a@example.co.jp,c@example.com")]
+        [Timeout(10000)]
+        public void 自動Bcc変換_確認画面の宛先と実際の宛先が一致する(string caseName, bool isIncludeInternalDomain, string recipients, string expectedRecipients, string expectedTo, string expectedCc, string expectedBcc)
+        {
+            const string senderDomain = "@example.co.jp";
+            const string senderMailAddress = "sender@example.co.jp";
+            var testMailItem = new TestMailItem { Recipients = new TestRecipients() };
+            var displayNameAndRecipient = new DisplayNameAndRecipient();
+            foreach (var recipient in recipients.Split(';'))
+            {
+                var type = int.Parse(recipient.Substring(0, 1));
+                var addressAndMembers = recipient.Substring(2).Split('=');
+                testMailItem.Recipients.Add(addressAndMembers[0]).Type = type;
+                foreach (var mailAddress in addressAndMembers.Last().Split(','))
+                {
+                    displayNameAndRecipient.MailRecipientsIndex.Add(new MailItemsRecipientAndMailAddress { MailItemsRecipient = addressAndMembers[0], MailAddress = mailAddress, Type = type });
+                    (type == 1 ? displayNameAndRecipient.To : type == 2 ? displayNameAndRecipient.Cc : displayNameAndRecipient.Bcc)[mailAddress] = mailAddress;
+                }
+            }
+
+            var privateObject = new PrivateObject(new GenerateCheckList());
+            var forceAutoChangeRecipientsToBccSetting = new ForceAutoChangeRecipientsToBcc { IsForceAutoChangeRecipientsToBcc = true, IsIncludeInternalDomain = isIncludeInternalDomain };
+            var args = new object[] { testMailItem, displayNameAndRecipient, new ExternalDomainsWarningAndAutoChangeToBcc(), new List<InternalDomain> { new InternalDomain { Domain = senderDomain } }, 0, senderDomain, senderMailAddress, forceAutoChangeRecipientsToBccSetting };
+            var result = (DisplayNameAndRecipient)privateObject.Invoke("ExternalDomainsChangeToBccIfNeeded", new[] { typeof(Outlook.MailItem), typeof(DisplayNameAndRecipient), typeof(ExternalDomainsWarningAndAutoChangeToBcc), typeof(List<InternalDomain>), typeof(int), typeof(string), typeof(string), typeof(ForceAutoChangeRecipientsToBcc) }, args, new[] { typeof(Outlook.MailItem) });
+
+            Assert.AreEqual(expectedRecipients, string.Join(";", testMailItem.Recipients.Cast<Outlook.Recipient>().Select(x => x.Address + ":" + x.Type)), caseName);
+            Assert.AreEqual(expectedTo, string.Join(",", result.To.Keys.OrderBy(x => x, StringComparer.Ordinal)), caseName);
+            Assert.AreEqual(expectedCc, string.Join(",", result.Cc.Keys.OrderBy(x => x, StringComparer.Ordinal)), caseName);
+            Assert.AreEqual(expectedBcc, string.Join(",", result.Bcc.Keys.OrderBy(x => x, StringComparer.Ordinal)), caseName);
+        }
+
+        [TestMethod, TestCategory("_GenerateCheckList"), TestCategory("ExternalDomainsChangeToBccIfNeeded")]
         public void 自動Bcc変換_設定有効_対象あり()
         {
             var displayNameAndRecipient = new DisplayNameAndRecipient();

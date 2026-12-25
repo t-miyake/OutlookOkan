@@ -120,7 +120,7 @@ namespace OutlookOkanTest.Types
         public string ReceivedOnBehalfOfName { get; }
         public DateTime ReceivedTime { get; }
         public bool RecipientReassignmentProhibited { get; set; }
-        public Outlook.Recipients Recipients { get; }
+        public Outlook.Recipients Recipients { get; set; }
         public bool ReminderOverrideDefault { get; set; }
         public bool ReminderPlaySound { get; set; }
         public bool ReminderSet { get; set; }

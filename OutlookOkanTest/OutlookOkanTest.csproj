@@ -58,6 +58,7 @@
   <ItemGroup>
     <Compile Include="Types\TestMailItem.cs" />
     <Compile Include="Types\TestRecipient.cs" />
+    <Compile Include="Types\TestRecipients.cs" />
     <Compile Include="UnitTest.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
